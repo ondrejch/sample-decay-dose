@@ -13,6 +13,8 @@ Reads `run_2026-10-22/` (the EOL and MHA runs of `msrr_psar_eol/run_psar_eol_lea
   daughters       bound on the Cs, Rb and Sr daughters that the PSAR chains transport and this model retains
   hand-check      analytic three-compartment I-131 dose, with I-131 bred from Te-131m and the A = 131 precursors
   iodine-vapour   EOL and MHA doses with the ICRP-72 elemental iodine vapour coefficients
+  dose-history    cumulative public dose against time, total and the five largest nuclides, for both scenarios
+                  (`paper_dose_history_<case>.csv` and `figs/leaky_boxes_dose_history_public.png`)
 
 The numbers also go to `paper_numbers_psar.json` and the attribution to `paper_mha_attribution.csv` in the run
 directory.
@@ -33,7 +35,7 @@ from scipy.linalg import expm
 from scipy.optimize import brentq
 
 from leaky_box_origen.LeakyBox import (
-    BREATHING_RATE_M3_S, ICRP72_IODINE_VAPOUR_CSV, LEAKY_BOX_DATA_DIR,
+    BREATHING_RATE_M3_S, ICRP72_IODINE_VAPOUR_CSV, LEAKY_BOX_DATA_DIR, LEAKY_BOX_ORIGEN_DIR,
     _activity_timeseries_per_nuclide_from_box_json, _element_of, _find_case_f71, _inventory_to_release_rate,
     _load_dcf_csv, _load_dcf_immersion_csv, _out_name, _removal_rate_from_run, _resolve_input_file,
     _step_activity_from_f71, _step_case_dirs, _with_empty_start, chi_q_schedule_rg145_400m, compute_dose_timeseries,
@@ -358,7 +360,88 @@ def section_iodine_vapour() -> None:
               f'(x {vap / base:.3f})')
 
 
-SECTIONS = ('totals', 'attribution', 'two-hour', 'positions', 'pit-rate', 'daughters', 'hand-check', 'iodine-vapour')
+# The public-dose scenarios of the paper: the 90-day baseline leak scored with the ICRP-72 public set at 400 m, and
+# the PSAR MHA systems-pit release scored as the PSAR does (FGR-11 + FGR-12) at the 100 m site boundary.
+DOSE_HISTORY_CASES = (('eol', EOL, 'boxB', 'icrp72', '90-day baseline leak, Box B release\nICRP 72 public, 400 m'),
+                      ('mha', MHA, 'boxC', 'fgr11_fgr12', '60-day PSAR MHA, systems-pit release\nFGR 11 + FGR 12, 100 m'))
+FIG_DIR = LEAKY_BOX_ORIGEN_DIR / 'journal_paper' / 'figs'
+# One colour per nuclide across both panels (reference categorical order), so a nuclide keeps its colour.
+NUCLIDE_COLOURS = {'i-131': '#2a78d6', 'te-129m': '#eb6834', 'te-127m': '#1baf7a', 'te-132': '#eda100',
+                   'i-133': '#e87ba4', 'xe-133': '#008300', 'i-132': '#6250d6', 'i-135': '#e34948'}
+LINE_STYLES = ('-', '--', '-.', ':', (0, (5, 1, 1, 1)))
+
+
+def _label(nuclide: str) -> str:
+    element, mass = nuclide.split('-')
+    return f'{element.capitalize()}-{mass}'
+
+
+def section_dose_history() -> None:
+    """ Cumulative dose [mrem] against time for the total and the five largest contributors of each scenario """
+    histories = {}
+    for name, case, box, tag, _ in DOSE_HISTORY_CASES:
+        inh, sub = DCF_SETS[tag]
+        rel = release(case, box)
+        final = per_nuclide_mrem(rel, case, inh, sub)
+        top = list(final.index[:5])
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            total = compute_dose_timeseries(rel, inh, _chi_q(case), _breathing(case), sub, max_missing_dcf_fraction=None)
+        history = pd.DataFrame({'time [d]': total['time [d]'], 'total [mrem]': total['dose [rem]'] * 1000.0})
+        for n in top:
+            one = compute_dose_timeseries(rel[['time [s]', n]], {n: inh[n]} if n in inh else {}, _chi_q(case),
+                                          _breathing(case), {n: sub[n]} if n in sub else {},
+                                          max_missing_dcf_fraction=None)
+            history[f'{n} [mrem]'] = one['dose [rem]'].to_numpy() * 1000.0
+        history.to_csv(os.path.join(RUN_DIR, f'paper_dose_history_{name}.csv'), index=False)
+        histories[name] = (history, top)
+        results[f'{name}_dose_history_final_mrem'] = {'total': float(history['total [mrem]'].iloc[-1]),
+                                                      **{n: float(final[n]) for n in top}}
+        print(f'{name}: total {history["total [mrem]"].iloc[-1]:.4f} mrem; top 5: '
+              + ', '.join(f'{n} {final[n]:.4f}' for n in top))
+    fig_dir = FIG_DIR if FIG_DIR.parent.is_dir() else RUN_DIR
+    print(f'figure: {plot_dose_history(histories, str(fig_dir))}')
+
+
+def plot_dose_history(histories: dict, fig_dir: str) -> str:
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
+    ink, muted = '#0b0b0b', '#52514e'
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5.2))
+    for ax, (name, _, _, _, title) in zip(axes, DOSE_HISTORY_CASES):
+        history, top = histories[name]
+        t = history['time [d]']
+        ax.plot(t, history['total [mrem]'], color=ink, linewidth=2.6, label='total')
+        for n, style in zip(top, LINE_STYLES):
+            ax.plot(t, history[f'{n} [mrem]'], color=NUCLIDE_COLOURS.get(n, muted), linewidth=2.0, linestyle=style,
+                    label=_label(n))
+        final = history['total [mrem]'].iloc[-1]
+        ax.annotate(f'{final:.2f} mrem', xy=(t.iloc[-1], final), xytext=(-4, 6), textcoords='offset points',
+                    ha='right', va='bottom', color=ink, fontsize=9)
+        ax.set_yscale('log')
+        ax.set_ylim(1e-3, final * 3.0)
+        ax.set_xlim(0.0, t.iloc[-1])
+        ax.set_xlabel('time after the start of the release [days]', color=muted)
+        ax.set_title(title, fontsize=10, color=ink)
+        ax.grid(True, which='major', linestyle=':', color='#d6d5d0', linewidth=0.8)
+        for spine in ('top', 'right'):
+            ax.spines[spine].set_visible(False)
+        ax.tick_params(colors=muted)
+        ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.16), ncol=3, fontsize=8.5, frameon=False,
+                  handlelength=3.0)
+    axes[0].set_ylabel('cumulative effective dose [mrem]', color=muted)
+    fig.tight_layout()
+    os.makedirs(fig_dir, exist_ok=True)
+    out = os.path.join(fig_dir, 'leaky_boxes_dose_history_public.png')
+    fig.savefig(out, dpi=200)
+    plt.close(fig)
+    return out
+
+
+SECTIONS = ('totals', 'attribution', 'two-hour', 'positions', 'pit-rate', 'daughters', 'hand-check', 'iodine-vapour',
+            'dose-history')
 
 
 def main(argv: list[str]) -> int:
@@ -386,6 +469,8 @@ def main(argv: list[str]) -> int:
             section_hand_check()
         elif s == 'iodine-vapour':
             section_iodine_vapour()
+        elif s == 'dose-history':
+            section_dose_history()
     out = os.path.join(RUN_DIR, 'paper_numbers_psar.json')
     previous = json.load(open(out)) if os.path.isfile(out) else {}
     with open(out, 'w') as f:
