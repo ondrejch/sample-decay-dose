@@ -26,6 +26,8 @@ directories they read, which git also ignores.
     transports and this model keeps in the salt.
   - `hand-check`: the analytic three-box I-131 dose, with I-131 bred from Te-131m and the fast A = 131 precursors.
   - `iodine-vapour`: EOL and MHA doses with the ICRP-72 Table A.3 elemental iodine vapour coefficients.
+  - `tritium`: upper bound on the dose of the lithium-activation tritium that the mass-only deck omits, from the
+    PSAR Sec. 11.1.1 production of 1.5 Ci per MWd, scaled from the fission H-3 dose of each run.
   - `dose-history`: cumulative public dose against time, total and the five largest nuclides, for the 90-day
     baseline leak (ICRP-72, 400 m) and the MHA (FGR-11 + FGR-12, 100 m). It writes
     `paper_dose_history_eol.csv`, `paper_dose_history_mha.csv` and `figs/leaky_boxes_dose_history_public.png`.

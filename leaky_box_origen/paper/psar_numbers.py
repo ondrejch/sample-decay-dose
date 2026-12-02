@@ -13,6 +13,8 @@ Reads `run_2026-10-22/` (the EOL and MHA runs of `msrr_psar_eol/run_psar_eol_lea
   daughters       bound on the Cs, Rb and Sr daughters that the PSAR chains transport and this model retains
   hand-check      analytic three-compartment I-131 dose, with I-131 bred from Te-131m and the A = 131 precursors
   iodine-vapour   EOL and MHA doses with the ICRP-72 elemental iodine vapour coefficients
+  tritium         upper bound on the dose of FLiBe-activation tritium (PSAR Sec. 11.1.1: 1.5 Ci per MWd), which
+                  the mass-only depletion deck omits
   dose-history    cumulative public dose against time, total and the five largest nuclides, for both scenarios
                   (`paper_dose_history_<case>.csv` and `figs/leaky_boxes_dose_history_public.png`)
 
@@ -360,6 +362,40 @@ def section_iodine_vapour() -> None:
               f'(x {vap / base:.3f})')
 
 
+# PSAR Sec. 11.1.1: the FLiBe salts produce about 1.5 Ci of tritium per MWd at 1 MWth, almost all from lithium.
+PSAR_TRITIUM_CI_PER_MWD = 1.5
+CI_BQ = 3.7e10
+
+
+def section_tritium() -> None:
+    """ Dose of the lithium-activation tritium, scaled from the fission-yield H-3 the runs carry.
+
+    Tritium released by the model is H-3 of the F71 (fission yield only). The release fraction depends on the
+    nuclide, not on its origin, so the dose of the whole PSAR tritium inventory is the H-3 dose of the run times
+    the ratio of inventories. Production at a constant 1.5 Ci/MWd, with decay, gives the inventory at the F71
+    position of each scenario. All of it is assumed to sit in the fuel salt and leak with hydrogen, which bounds
+    the dose (part of it diffuses into the coolant salt).
+    """
+    _, _, lam = f71_activity_and_lambda(2)
+    lam_y = lam['h-3'] * 365.25 * DAY_S
+    for name, case, box, tag, position, years in (('mha', MHA, 'boxC', 'fgr11_fgr12', 2, 1.0),
+                                                  ('eol', EOL, 'boxB', 'icrp72', 6, 5.0)):
+        _, becq, _ = f71_activity_and_lambda(position)
+        produced_ci = PSAR_TRITIUM_CI_PER_MWD * 365.25 * years
+        inventory_bq = produced_ci * CI_BQ * (1.0 - math.exp(-lam_y * years)) / (lam_y * years)
+        rel = release(case, box)
+        inh, sub = DCF_SETS[tag]
+        h3 = dose_mrem(rel[['time [s]', 'h-3']], case, {'h-3': inh['h-3']}, {})
+        total = dose_mrem(rel, case, inh, sub)
+        bound = h3 * inventory_bq / becq['h-3']
+        results.update({f'{name}_tritium_activation_inventory_ci': inventory_bq / CI_BQ,
+                        f'{name}_tritium_fission_inventory_ci': becq['h-3'] / CI_BQ,
+                        f'{name}_tritium_activation_bound_mrem': bound})
+        print(f'{name}: fission H-3 {becq["h-3"] / CI_BQ:.2f} Ci gives {h3:.2e} mrem; PSAR activation inventory '
+              f'{inventory_bq / CI_BQ:.0f} Ci gives at most {bound:.4f} mrem ({100.0 * bound / total:.3f} % of '
+              f'{total:.2f} mrem)')
+
+
 # The public-dose scenarios of the paper: the 90-day baseline leak scored with the ICRP-72 public set at 400 m, and
 # the PSAR MHA systems-pit release scored as the PSAR does (FGR-11 + FGR-12) at the 100 m site boundary.
 DOSE_HISTORY_CASES = (('eol', EOL, 'boxB', 'icrp72', '90-day baseline leak, Box B release\nICRP 72 public, 400 m'),
@@ -441,7 +477,7 @@ def plot_dose_history(histories: dict, fig_dir: str) -> str:
 
 
 SECTIONS = ('totals', 'attribution', 'two-hour', 'positions', 'pit-rate', 'daughters', 'hand-check', 'iodine-vapour',
-            'dose-history')
+            'tritium', 'dose-history')
 
 
 def main(argv: list[str]) -> int:
@@ -469,6 +505,8 @@ def main(argv: list[str]) -> int:
             section_hand_check()
         elif s == 'iodine-vapour':
             section_iodine_vapour()
+        elif s == 'tritium':
+            section_tritium()
         elif s == 'dose-history':
             section_dose_history()
     out = os.path.join(RUN_DIR, 'paper_numbers_psar.json')

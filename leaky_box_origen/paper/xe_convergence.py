@@ -113,7 +113,7 @@ def plot(conv: pd.DataFrame, fig_dir: str) -> str:
     ax.loglog(step_h, ref, ':', color='0.4', label=r'second order ($\propto \Delta t^2$)')
     ax.set_xlabel('feed interval [h]')
     ax.set_ylabel(r'max $|N_\mathrm{ORIGEN} - N_\mathrm{analytic}| / N_0$ [%]')
-    ax.set_title('Xe-135, 12-day horizon: error against the feed interval')
+    ax.set_title('Xe-135, 12-day period: error against the feed interval')
     ax.set_xticks([3, 6, 12, 24, 48])
     ax.set_xticklabels(['3', '6', '12', '24', '48'])
     ax.set_xlim(2.2, 60)
