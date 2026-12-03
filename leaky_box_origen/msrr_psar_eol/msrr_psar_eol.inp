@@ -1,5 +1,5 @@
 =origen
-% MSRR PSAR Rev 0 EOL bounding isotopics (ACU_PSAR_REV_0)
+% MSRR PSAR Rev 0 EOL bounding isotopics (ACU_PSAR_REV_0), full FLiBe-U fuel salt
 % Conservative: 1 MWth x 5 MW-years, no UF4 addition, off-gas off
 % => all fission products retained incl. gases (no removal block).
 % Library: pwr.rev04.orglib (thermal PWR f33; t100.f33 not in this install)
@@ -17,10 +17,14 @@ case(msrr_eol){
         pos=1
     }
 
-    % <500 kg UF4 @ 19.75% U-235 => 1595 mol U => 378.8 kg U (nominal 500 kg)
+    % Fuel salt 67LiF-28BeF2-5UF4 (mol %). <500 kg UF4 @ 19.75% U-235 => 1595 mol U => 378.75 kg U
+    % (nominal 500 kg UF4). The carrier follows from the mol fractions with U fixed: 31,900 mol salt,
+    % Li-7 at 99.99 at% (PSAR 1.2.3.2), 1475.85 kg in all. The PSAR quotes ~1600 kg, which its own
+    % 5 mol% UF4 and 500 kg UF4 do not reproduce; U is kept so the fission-product inventory follows the
+    % stated fuel loading. Li and Be activation (H-3 from Li-6, Li-7 and Be-9 via He-6) is part of the run.
     mat{
         units=GRAMS
-        iso=[ u235=74050.0 u238=304700.0 ]
+        iso=[ li6=12.86 li7=149937.97 be9=80496.79 f19=866650.01 u235=74050.0 u238=304700.0 ]
     }
 
     time{

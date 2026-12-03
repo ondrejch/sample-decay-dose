@@ -68,11 +68,11 @@ from leaky_box_origen.LeakyBox import (
 )
 
 CASE_DIR = os.path.dirname(os.path.abspath(__file__))
-F71_PATH = os.path.abspath(os.path.join(CASE_DIR, '..', 'run_2026-10-22', 'msrr_psar_eol',
+F71_PATH = os.path.abspath(os.path.join(CASE_DIR, '..', 'run_2026-12-02', 'msrr_psar_eol',
                                         'msrr_psar_eol.f71'))
-RUN_DIR = os.path.abspath(os.path.join(CASE_DIR, '..', 'run_2026-10-22'))
+RUN_DIR = os.path.abspath(os.path.join(CASE_DIR, '..', 'run_2026-12-02'))
 F71_CASE = '1'
-SALT_MASS_G = 1600e3         # total fuel salt mass (bounding: all fission products retained)
+SALT_MASS_G = 1475.85e3      # fuel salt mass of the deck: 67LiF-28BeF2-5UF4 with 378.75 kg U
 SALT_VOLUME_CM3 = 550e3      # 550 L total salt volume
 STEPS_PER_DAY = 2.0          # ORIGEN time-step density (journal method)
 

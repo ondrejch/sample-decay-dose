@@ -7,7 +7,7 @@ directories they read, which git also ignores.
 | Script | Reads | Produces | Paper items |
 |---|---|---|---|
 | `xe_convergence.py [run\|analyse\|all]` | `run_2026-10-23/leaky_boxes_xe13*_spd*.json` | `convergence.csv`, `conservation.csv`, `figs/leaky_boxes_xe135_convergence.png` | Xe-135 step sweep, Xe-136 conservation and its trapezoid excess (Section 5, Appendix A) |
-| `psar_numbers.py [section ...]` | `run_2026-10-22/` (EOL and MHA runs, `msrr_psar_eol.f71`) | `paper_numbers_psar.json`, `paper_mha_attribution.csv`, dose-history CSVs and figure | Part II numbers listed below |
+| `psar_numbers.py [section ...]` | the driver's run directory, `run_2026-12-02/` (EOL and MHA runs, `msrr_psar_eol.f71`) | `paper_numbers_psar.json`, `paper_mha_attribution.csv`, dose-history CSVs and figure | Part II numbers listed below |
 
 - `xe_convergence.py run` repeats the ORIGEN runs (SCALE, about an hour). The default `analyse` phase works from the
   JSON snapshots the runs leave, so it needs no SCALE.
@@ -26,8 +26,8 @@ directories they read, which git also ignores.
     transports and this model keeps in the salt.
   - `hand-check`: the analytic three-box I-131 dose, with I-131 bred from Te-131m and the fast A = 131 precursors.
   - `iodine-vapour`: EOL and MHA doses with the ICRP-72 Table A.3 elemental iodine vapour coefficients.
-  - `tritium`: upper bound on the dose of the lithium-activation tritium that the mass-only deck omits, from the
-    PSAR Sec. 11.1.1 production of 1.5 Ci per MWd, scaled from the fission H-3 dose of each run.
+  - `tritium`: the ORIGEN tritium of the FLiBe-U salt (lithium and beryllium activation plus fission) against the
+    PSAR Sec. 11.1.1 production of 1.5 Ci per MWd, and its dose in each scenario.
   - `dose-history`: cumulative public dose against time, total and the five largest nuclides, for the 90-day
     baseline leak (ICRP-72, 400 m) and the MHA (FGR-11 + FGR-12, 100 m). It writes
     `paper_dose_history_eol.csv`, `paper_dose_history_mha.csv` and `figs/leaky_boxes_dose_history_public.png`.

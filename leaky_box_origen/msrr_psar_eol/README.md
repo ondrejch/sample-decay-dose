@@ -9,7 +9,7 @@ Full distilled notes (inputs, derivation, caveats, integration): `.kb/msrr-psar-
 
 ## Bounding case
 
-- All fission products retained, **including gases** (Kr, Xe, H-3, He):
+- All fission and activation products retained, **including gases** (Kr, Xe, H-3, He):
   off-gas system not in operation → no `removal` block in the deck.
 - **No UF4 addition** over the lifetime (PSAR 5-year bounding simulation).
 - Constant 1 MWth, continuous critical operation.
@@ -57,24 +57,31 @@ Read `msrr_psar_eol.out` (per-step nuclide tables) and `msrr_psar_eol.f71`
 (one case, 6 positions: initial + 5 year-ends; EOL = last position,
 t = 1.57788e8 s).
 
-## Run result (2026-10-22)
+## Run result (2026-12-02, full FLiBe-U salt)
 
-`run_2026-10-22/msrr_psar_eol/` ran clean. EOL (position 6) inventory,
-1309 nuclides, total 378.75 kg (mass conserved vs BOC):
+The deck carries the whole 67LiF-28BeF2-5UF4 fuel salt with uranium fixed at 378.75 kg: 31,900 mol of
+salt, Li-7 at 99.99 at%, 1475.85 kg in all (the PSAR's "~1600 kg" is not reproduced by its own 5 mol%
+UF4 and 500 kg UF4). `run_2026-12-02/msrr_psar_eol/` ran clean. EOL (position 6) inventory, 1354
+nuclides, total 1475.85 kg (mass conserved vs BOC):
 
 | Quantity | Value |
 |---|---|
-| Total fissions | 4.898e24 (= 1816 MWd @ 200 MeV/f, matches 1826 MWd design) |
-| U-235 burned | 2290 g (74050 → 71760 g) |
-| Pu total | 2217 g (239: 2185, 240: 28.5, 241: 3.4, 242: 0.02) |
+| Total fissions | 4.893e24 (= 1815 MWd @ 200 MeV/f; 0.1 % below the UF4-only run, captures in the carrier take part of the 1 MW) |
+| U-235 burned | 2288 g (74050 → 71762 g) |
+| Pu total | 2215 g (239: 2183, 240: 28.4, 241: 3.4, 242: 0.02) |
 | Am-241 | 0.214 g |
 | Cm | ~1 mg (242 dominant) |
 | Kr-85 | 1.64 g |
-| Xe-134 / 136 / 133 / 135 | 85.4 / 71.9 / 0.30 / 0.021 g |
-| H-3 | 2.2 mg (FP yield only; no Li carrier in model) |
+| Xe-134 / 136 | 85.3 / 71.8 g |
+| H-3 | 0.346 g = 3329 Ci (Li and Be activation plus fission; 754 Ci at 1 y) |
 | Cs-137 / Sr-90 / Tc-99 / I-129 | 65 / 39 / 49 / 6.0 g |
 
-All leaked elements (H, He, O, N, I, Br, Ar, Kr, Xe) present at EOL.
+Tritium is 1.4 times the PSAR Sec. 11.1.1 production of 1.5 Ci/MWd (533 Ci at 1 y, 2388 Ci at 5 y); the
+Li-6 and Be-9 cross sections are collapsed with the PWR library spectrum. The other activation products
+(N-16, F-20, Li-8, He-6, O-19) have half-lives of seconds and vanish once the flux stops.
+
+The UF4-only deck of 2026-10-22 (`run_2026-10-22/`) gave 1309 nuclides in 378.75 kg, 4.898e24 fissions
+and 2.2 mg of fission H-3; its leaky-box results are kept there for comparison.
 
 ## Deck notes (SCALE 6.3.3 ORIGEN-AR)
 
@@ -106,15 +113,16 @@ horizon dose with the per-nuclide attribution and writes the dose-rate figure. I
 the prefix `f71_psar_mha_60d` in the same run directory. The numbers the paper quotes from these
 runs come from `leaky_box_origen/paper/psar_numbers.py`.
 
-Artifacts land in `run_2026-10-22/` under prefix `f71_psar_eol_90d`.
+Artifacts land in `run_2026-12-02/` under prefix `f71_psar_eol_90d` (the UF4-only run of 2026-10-22 is in
+`run_2026-10-22/`).
 
 **Volume rescaling.** ORIGEN-AR built this F71 from a mass-only input
 (`mat units=GRAMS`, no volume), so the total inventory is normalized into an
 implicit 1 cm³. The real salt is 550 L, so the driver rescales Box A atom
-densities by 1/5.5e5 and sets `volume = 5.5e5 cm³`, `density = 2.91 g/cm³`.
+densities by 1/5.5e5 and sets `volume = 5.5e5 cm³`, `density = 2.68 g/cm³` (1475.85 kg in 550 L).
 The whole-inventory dose then comes from `activity_scale = 5.5e5` (salt
 volume) in `compute_dose_from_box`. Without this rescale the derived Box A
-volume would be ~4 cm³ and the dose wrong by ~5 orders of magnitude.
+volume would be ~1 cm³ and the dose wrong by ~5 orders of magnitude.
 
 **Leak parameters (journal method).** Box A leak 1 %/day, Box B leak
 0.1 %/day, Box C no removal. Leaked elements: H, He, O, N, I, Br, Ar, Kr, Xe.
@@ -129,7 +137,7 @@ pit as a third compartment. MHA
 reference dose: 48.66 mrem at 100 m over 60 d (FGR-11,
 χ/Q = 1/115.6 s/m³). See `.kb/msrr-psar-eol-origen.md` for the full check.
 
-### MHA result (2026-10-22)
+### MHA result (2026-12-02, FLiBe-U salt)
 
 `mha` follows the compartment chain of PSAR §13.1.1: the reactor enclosure
 leaks into the reactor cell, the cell into the systems pit, and the pit into a
@@ -143,10 +151,10 @@ source term is f71 position 2 (one operating year) and the horizon is 60 days.
 The dose step uses FGR-11 inhalation and FGR-12 submersion, χ/Q = 1/115.6 s/m³
 as a constant, and the ICRP-23 breathing rate of 0.958 m³/h.
 
-60-day dose at 100 m from the systems-pit release: **14.96 mrem**, with FGR-11
-inhalation and FGR-12 air-submersion coefficients as in the PSAR. I-131 carries
-73.4 %, Te-129m 16.1 %, Te-127m 6.8 % and Te-132 2.4 %; submersion gives 1.5 % of
-the dose. The release fraction without a dose coefficient peaks at 3.3 %, under
+60-day dose at 100 m from the systems-pit release: **14.96 mrem** (14.9564; the UF4-only run gave 14.9577),
+with FGR-11 inhalation and FGR-12 air-submersion coefficients as in the PSAR. I-131 carries 73.3 %,
+Te-129m 16.1 %, Te-127m 6.8 %, Te-132 2.4 % and carrier-bred H-3 0.1 % (0.015 mrem); submersion gives
+1.5 % of the dose. The release fraction without a dose coefficient peaks at 3.3 %, under
 the 5 % default.
 
 The PSAR publishes 48.66 mrem for the same methodology from its own
@@ -157,37 +165,39 @@ takes the largest FGR-11 value over lung-clearance classes, and integrates the
 computed dose rate. No model parameter is tuned toward the published value.
 Full report: `.kb/psar-mha-reproduction-report.md`.
 
-### Result (2026-10-22)
+### Result (2026-12-02, FLiBe-U salt)
 
 90-day cumulative dose at 400 m (RG 1.145, 22.2 m³/d), with the ICRP-72 public and FGR-11 worker coefficients:
 
 | Box / basis | ICRP-72 (max F/M/S) | FGR-11 (worker) |
 |---|---|---|
-| Box B (physical release) | **8.1e-4 Sv (0.81 mSv)** | **9.7e-4 Sv (0.97 mSv)** |
-| Box C (surrogate) | 7.1e-6 Sv | 8.5e-6 Sv |
+| Box B (physical release) | **8.13e-4 Sv (0.81 mSv)** | **9.74e-4 Sv (0.97 mSv)** |
+| Box C (surrogate) | 7.15e-6 Sv | 8.56e-6 Sv |
 
 Inhalation dominates (>99.9 %). The surrogate integrates to eps_B / lambda of the
 Box B release (1.16 % for I-131) under a constant chi/Q; the RG 1.145 schedule
-weights the first days, when Box C has filled less, which gives 0.87 % here. The
+weights the first days, when Box C has filled less, which gives 0.88 % here. The
 environmental release is the Box B leak.
 
 Dominant contributors (ICRP-72, Box B, per-nuclide attribution):
-**I-131 = 98.4 %** (short-lived, from the in-operation EOL inventory), I-133
-1.4 %, Xe-133 0.1 %, the rest negligible. I-129, Kr-85, and the Xe immersions
+**I-131 = 98.0 %** (short-lived, from the in-operation EOL inventory), I-133
+1.4 %, H-3 0.4 % (0.33 mrem, bred in the carrier), Xe-133 0.1 %, the rest negligible. The UF4-only
+run gave 81.09 mrem; the 0.24 mrem rise is the carrier tritium. I-129, Kr-85, and the Xe immersions
 are small individually but set the long-time tail.
 
-**DCF coverage note.** ICRP-72 and FGR-11 both leave 5.38 % of the Box B
+**DCF coverage note.** ICRP-72 and FGR-11 both leave 5.35 % of the Box B
 release without a dose coefficient (xe-137, kr-89, br-85, i-136, xe-139; all
 half-lives < 10 min), marginally above the 5 % fail-closed default, so the
 driver passes `max_missing_dcf_fraction=None` (warn-only). The Box C surrogate
-leaves 2.15 % uncovered. The short-lived missing nuclides' 90-day dose contribution is
+leaves 2.13 % uncovered. The short-lived missing nuclides' 90-day dose contribution is
 negligible.
 
 ## Caveats (state with any result)
 
 - Thermal-spectrum library data (fission yields, effective xs): order-of-
   magnitude table, not a qualification/acceptance value.
-- No corrosion products, impurities, or structural activation.
+- Carrier-salt activation (Li, Be, F) is in the run; no corrosion products, impurities, or structural
+  activation.
 - No UF4 addition — bounding case; real EOL inventory is lower in fissile.
 - EOL fuel composition per the PSAR is officially deferred to the Operating
   License Application (PSAR §4.2.1.1). This run is an estimate.
