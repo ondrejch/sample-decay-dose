@@ -4,7 +4,8 @@
 Phases:
   run      - ORIGEN runs (SCALE): Xe-135 at 0.5, 1, 2, 4 and 8 steps/day and Xe-136 at 2 steps/day, 12 days each.
              Box A takes its density from the PSAR EOL F71 only to size the volume; the test inventory is
-             1 atom/b-cm of the xenon isotope, so the result does not depend on that F71.
+             1 atom/b-cm of the xenon isotope, so the result does not depend on that F71. The F71 must exist,
+             so the driver's sim phase (msrr_psar_eol/run_psar_eol_leaky_box.py) runs first.
   analyse  - (default) reads the leaky_boxes_<prefix>.json snapshots that `run` leaves and writes
              convergence.csv (Table tab:convergence), conservation.csv and the convergence figure.
 
@@ -23,10 +24,11 @@ import numpy as np
 import pandas as pd
 
 from leaky_box_origen.LeakyBox import LEAKY_BOX_ORIGEN_DIR, PCTperDAY, run_test
+from leaky_box_origen.msrr_psar_eol.run_psar_eol_leaky_box import F71_PATH
 
 DEFAULT_RUN_DIR = LEAKY_BOX_ORIGEN_DIR / 'run_2026-10-23'
 DEFAULT_FIG_DIR = LEAKY_BOX_ORIGEN_DIR / 'journal_paper' / 'figs'
-F71 = LEAKY_BOX_ORIGEN_DIR / 'run_2026-10-22' / 'msrr_psar_eol' / 'msrr_psar_eol.f71'
+F71 = F71_PATH  # the PSAR deck's F71; run the driver's sim phase first
 XE135_LAMBDA = 2.106574217602e-5  # [1/s], T1/2 = 9.14 h
 DAYS = 12.0
 STEPS_PER_DAY = (0.5, 1.0, 2.0, 4.0, 8.0)

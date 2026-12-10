@@ -9,17 +9,16 @@ Two cases share one driver and one run directory:
 
   mha - the methodology of the PSAR Rev 0 Section 13.1.1 Maximum Hypothetical Accident. The
         one-year source term (f71 position 2) liberates Te, I, Xe, Br and Kr (PSAR Table 13.1-1)
-        together with the other enclosure gases H, He, O, N and Ar. They pass through three
-        compartments: the reactor enclosure (Box A: 0.05 %/d for Ar, Kr and Xe, 0.005 %/d for the
-        rest), the reactor cell (Box B: 1 %/d) and the systems pit (Box C). The release
-        to the atmosphere is the pit leak, L_pit times the pit activity (PSAR Eq. 13.1-2), and the
-        research bay above the pit has no holdup. The PSAR defines L_pit without a value; the
-        driver takes 1 %/d from the Section 13.1.1 statement that the cell leaks at 1 %/d into
-        the pit and from the pit into the research bay. Dose: 60 days, FGR-11 inhalation and FGR-12
-        air-submersion coefficients, the PSAR constant chi/Q = 1/115.6 s/m^3 (100 m, stability
-        class F, 1 m/s, building wake) and the ICRP-23 0.958 m^3/h breathing rate. The report phase prints the published 48.66 mrem
-        for context; the PSAR solved the transport for selected mass chains in MATLAB and
-        integrated a fitted dose-rate curve, so the two numbers come from different calculations.
+        together with the other enclosure gases H, He, O, N and Ar. They leak from the reactor
+        enclosure (Box A: 0.05 %/d for Ar, Kr and Xe, 0.005 %/d for the rest) into the reactor cell
+        (Box B), which leaks at 1 %/d into the systems pit (Box C). The pit is no holdup volume: the
+        PSAR calculation counts the pit inventory as released (J. Bekker, 2026-12-09), so the
+        atmospheric release is the cell leak and Box C collects it without outflow. Dose: 60 days,
+        FGR-11 inhalation and FGR-12 air-submersion coefficients, the PSAR constant chi/Q =
+        1/115.6 s/m^3 (100 m, stability class F, 1 m/s) and the ICRP-23 0.958 m^3/h breathing rate.
+        The report phase prints the published 48.66 mrem for context; the PSAR solved the transport
+        for selected mass chains in MATLAB and integrated a fitted dose-rate curve, so the two
+        numbers come from different calculations.
 
 Both f71 positions are mass-only ORIGEN output, so the same 5.5e5 volume rescaling applies to
 both: the driver divides Box A atom densities by the salt volume and uses that volume as the
@@ -91,9 +90,8 @@ DAY_S = 86400.0
 MHA_NOBLE_RATE_S = 0.05e-2 / DAY_S      # enclosure leak, noble-gas radionuclides
 MHA_OTHER_RATE_S = 0.005e-2 / DAY_S     # enclosure leak, all other nuclides
 MHA_CELL_RATE_S = 1e-2 / DAY_S          # reactor cell leak, all gases
-# Systems pit leak L_pit of Eq. 13.1-2. The PSAR gives no value; Sec. 13.1.1 states that the cell
-# leaks at 1 %/d into the pit and from the pit into the research bay, which has no holdup.
-MHA_PIT_RATE_S = MHA_CELL_RATE_S
+# The systems pit holds nothing up: the PSAR calculation counts what enters the pit as released, so
+# the cell leak is the atmospheric release and Box C is a collector (J. Bekker, 2026-12-09).
 # Table 13.1-1 liberates 100 % of Te, I, Xe, Br and Kr at the start of the MHA. H, He, O, N and Ar
 # are gases in the enclosure as well and leak with them, Ar at the noble-gas rate, so the released set
 # is the nine journal elements plus Te. Daughters of other elements (Cs, Rb, Sr) stay in the box they
@@ -103,7 +101,7 @@ MHA_BOX_A_RATES: dict[str, float] = {**{ele: MHA_NOBLE_RATE_S for ele in ('ar', 
                                      **{ele: MHA_OTHER_RATE_S
                                         for ele in ('h', 'he', 'o', 'n', 'i', 'br', 'te')}}
 MHA_BOX_B_RATES: dict[str, float] = {ele: MHA_CELL_RATE_S for ele in MHA_LEAKED_ELEMENTS}
-MHA_CHI_Q_S_M3 = 1.0 / 115.6            # Eq. 13.1-5, 100 m, class F, 1 m/s, with building wake
+MHA_CHI_Q_S_M3 = 1.0 / 115.6            # Eq. 13.1-5, 100 m, class F, 1 m/s (Fig. 13.1-1; 1/70 in the wake)
 MHA_BREATHING_M3_S = 0.958 * 24.0 / DAY_S   # ICRP-23 reference man, 22.992 m^3/d
 MHA_DOSE_MREM = 48.66                   # PSAR fit to Fig. 13.1-1 integrated over 60 d at 100 m
 
@@ -134,14 +132,14 @@ CASES: dict[str, dict[str, Any]] = {
         'plot_isotopes': ('te-132', 'i-131', 'i-133', 'xe-133', 'kr-85'),
         'box_A_leak_rate': MHA_BOX_A_RATES,
         'box_B_leak_rate': MHA_BOX_B_RATES,
-        'box_c_leak_rate': MHA_PIT_RATE_S,   # one rate for every element the run releases
+        'box_c_leak_rate': 0.0,         # the pit collects the released inventory
         'released_elements': MHA_LEAKED_ELEMENTS,
         'dcf_tables': (DCF_PSAR,),      # FGR-11 inhalation and FGR-12 submersion, as the PSAR
         'chi_q': MHA_CHI_Q_S_M3,
         'breathing_m3_s': MHA_BREATHING_M3_S,
-        'box_c_rate_s': None,           # the pit leaks at its own rate: read it from the run
-        'release_box': 'boxC',          # Eq. 13.1-2: the atmosphere receives the pit leak
-        'dose_boxes': ('boxC',),        # the Box B leak feeds the pit and reaches no receptor
+        'box_c_rate_s': None,           # Box C enters no dose
+        'release_box': 'boxB',          # the cell leak into the pit is the atmospheric release
+        'dose_boxes': ('boxB',),
         'reference_mrem': MHA_DOSE_MREM,
         'plot_comparison': False,       # one DCF set: nothing to compare
         'plot_mha_dose': True,          # dose rate and cumulative dose, as PSAR Fig. 13.1-1
@@ -237,8 +235,8 @@ def run_report(case: dict[str, Any]) -> None:
     """Print the horizon dose of the case's environmental release and its per-nuclide attribution.
 
     Dose is linear in the DCF-weighted release, so a nuclide's share comes from re-running the dose
-    machinery with a single-nuclide DCF map. The release is the Box B leak for eol and the systems-pit
-    (Box C) leak for mha.
+    machinery with a single-nuclide DCF map. The release is the Box B leak in both cases: the reactor-cell
+    leak for mha, whose systems pit holds nothing up.
     """
     import pandas as pd
 
@@ -300,7 +298,7 @@ def plot_mha_dose(dose_prefix: str) -> str:
     fig, (ax_rate, ax_dose) = plt.subplots(2, 1, figsize=(8, 7), sharex=True)
     ax_rate.plot(df['time [d]'], df['dose_rate [Sv/s]'] * 1.0e5 * 3600.0, color='tab:blue', linewidth=1.8)
     ax_rate.set_ylabel('dose rate [mrem/h]')
-    ax_rate.set_title('PSAR MHA methodology: systems-pit release, FGR-11/FGR-12, chi/Q = 1/115.6 s/m$^3$')
+    ax_rate.set_title('PSAR MHA methodology: reactor-cell leak, FGR-11/FGR-12, chi/Q = 1/115.6 s/m$^3$')
     ax_dose.plot(df['time [d]'], df['dose [rem]'] * 1000.0, color='tab:blue', linewidth=1.8)
     ax_dose.set_ylabel('cumulative dose [mrem]')
     ax_dose.set_xlabel('time [days]')

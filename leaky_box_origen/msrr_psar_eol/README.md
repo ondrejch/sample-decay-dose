@@ -106,9 +106,9 @@ The driver takes `[phase] [case]`: phase `sim | dose | report | all`, case `eol 
 (default `all eol`). `mha` carries out the PSAR §13.1.1 Maximum Hypothetical Accident
 methodology instead: f71 position 2 (one year), the enclosure → cell → systems pit chain as Boxes
 A → B → C with per-element rates (Box A 0.05 %/day noble gases and 0.005 %/day the others, Te
-included; Boxes B and C 1 %/day for all), the pit leak as the release, 60-day horizon, FGR-11
-inhalation and FGR-12 air-submersion coefficients at the PSAR's constant χ/Q = 1/115.6 s/m³
-(100 m, class F, 1 m/s) and the ICRP-23 0.958 m³/h breathing rate. `report` prints the Box C
+included; Box B 1 %/day for all; Box C a collector), the cell leak as the release, 60-day horizon,
+FGR-11 inhalation and FGR-12 air-submersion coefficients at the PSAR's constant χ/Q = 1/115.6 s/m³
+(100 m, class F, 1 m/s) and the ICRP-23 0.958 m³/h breathing rate. `report` prints the Box B
 horizon dose with the per-nuclide attribution and writes the dose-rate figure. Its artifacts use
 the prefix `f71_psar_mha_60d` in the same run directory. The numbers the paper quotes from these
 runs come from `leaky_box_origen/paper/psar_numbers.py`.
@@ -133,37 +133,36 @@ the MHA rates of PSAR §13.1.1 (Table 13.1-1): enclosure 0.05 %/day
 (1 %/day) matches the cell rate; Box B (0.1 %/day) is 2× the enclosure
 noble-gas rate and 20× the non-noble rate. The `mha` case below carries out
 the PSAR methodology itself, with Te added to the released set and the systems
-pit as a third compartment. MHA
+pit as the collector. MHA
 reference dose: 48.66 mrem at 100 m over 60 d (FGR-11,
 χ/Q = 1/115.6 s/m³). See `.kb/msrr-psar-eol-origen.md` for the full check.
 
-### MHA result (2026-12-02, FLiBe-U salt)
+### MHA result (2026-12-09 rerun of the 2026-12-02 FLiBe-U case)
 
-`mha` follows the compartment chain of PSAR §13.1.1: the reactor enclosure
-leaks into the reactor cell, the cell into the systems pit, and the pit into a
-research bay that has no holdup, so the pit leak reaches the atmosphere (PSAR
-Eq. 13.1-2, `Q_i = L_pit λ_i N_i^pit`). Box A is the enclosure (Ar/Kr/Xe at
-0.05 %/day, H/He/O/N/I/Br/**Te** at 0.005 %/day), Box B the cell and Box C the
-systems pit (all ten elements at 1 %/day each). The PSAR defines `L_pit`
-without a value; the driver takes 1 %/day from the §13.1.1 statement that the
-cell leaks at 1 %/day into the pit and from the pit into the research bay. The
-source term is f71 position 2 (one operating year) and the horizon is 60 days.
-The dose step uses FGR-11 inhalation and FGR-12 submersion, χ/Q = 1/115.6 s/m³
+`mha` follows the compartment chain of PSAR §13.1.1: the reactor enclosure leaks into the reactor cell
+and the cell into the systems pit. The pit holds nothing up. PSAR Eq. 13.1-2 writes the release from the
+pit inventory with a rate `L_pit` it never quantifies, and the calculation behind §13.1.1 counts the pit
+inventory as released (J. Bekker, 2026-12-09), so the release rate is the cell leak. Box A is the
+enclosure (Ar/Kr/Xe at 0.05 %/day, H/He/O/N/I/Br/**Te** at 0.005 %/day), Box B the cell (all ten elements
+at 1 %/day) and Box C the pit, run as a collector. The source term is f71 position 2 (one operating year)
+and the horizon is 60 days. The dose step uses FGR-11 inhalation and FGR-12 submersion, χ/Q = 1/115.6 s/m³
 as a constant, and the ICRP-23 breathing rate of 0.958 m³/h.
 
-60-day dose at 100 m from the systems-pit release: **14.96 mrem** (14.9564; the UF4-only run gave 14.9577),
-with FGR-11 inhalation and FGR-12 air-submersion coefficients as in the PSAR. I-131 carries 73.3 %,
-Te-129m 16.1 %, Te-127m 6.8 %, Te-132 2.4 % and carrier-bred H-3 0.1 % (0.015 mrem); submersion gives
-1.5 % of the dose. The release fraction without a dose coefficient peaks at 3.3 %, under
-the 5 % default.
+The 2026-12-09 rerun changed only Box C (collector instead of a 1 %/day leak); the Box B json is
+byte-identical to the 2026-12-02 run.
 
-The PSAR publishes 48.66 mrem for the same methodology from its own
-calculation: a MATLAB solution for mass chains 131-135, 137 and 85, 87-91 and
-a line of best fit to the dose rate integrated over 60 days. The model follows every ORIGEN
-nuclide (Te-127m and Te-129m give 23 % of its dose from outside those chains),
-takes the largest FGR-11 value over lung-clearance classes, and integrates the
-computed dose rate. No model parameter is tuned toward the published value.
-Full report: `.kb/psar-mha-reproduction-report.md`.
+60-day dose at 100 m from the cell leak: **144.94 mrem** (144.9386), with FGR-11 inhalation and FGR-12
+air-submersion coefficients (142.57 mrem with FGR-11 submersion, the PSAR's choice). I-131 carries
+77.4 %, Te-129m 10.3 %, Te-132 5.6 %, Te-127m 4.0 %, I-132 1.2 % and carrier-bred H-3 0.06 % (0.082 mrem);
+submersion gives 2.4 % of the dose. The 11 PSAR mass chains carry 123.78 mrem. The release fraction
+without a dose coefficient peaks at 7.41 % at 0.01 d (Xe-137, Kr-89) and is 0.03 % by 0.51 d.
+
+The PSAR publishes 48.66 mrem from its own calculation: a MATLAB solution for mass chains 131-135, 137
+and 85, 87-91, FGR-11 class D inhalation and FGR-11 submersion, the dose rate integrated over 60 days.
+Scored that way, our 11-chain dose is 120.5 mrem, 2.48 times the published value. The dose is
+proportional to the enclosure leak rates (`psar_numbers.py enclosure-rate`: 48.66 mrem at 0.34 times the
+Table 13.1-1 rates, 0.39 on the 11 chains) and to the chain inventory. No model parameter is tuned toward
+the published value. The PSAR-calculation comparison is in `.collab/TASK-2026-12-09-psar-mha-jp-inputs.md`.
 
 ### Result (2026-12-02, FLiBe-U salt)
 

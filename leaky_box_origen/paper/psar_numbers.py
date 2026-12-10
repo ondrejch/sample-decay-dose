@@ -6,13 +6,14 @@ Reads the driver's run directory (`drv.RUN_DIR`, now `run_2026-12-02/`: the EOL 
 case. Sections, each printing what the paper quotes:
 
   totals          60-day MHA and 90-day EOL doses of the runs, integrated from t = 0
-  attribution     per-nuclide 60-day MHA doses of the cell exit (Box B) and the systems-pit release (Box C), with
-                  FGR-11 + FGR-12 and with FGR-11 alone, and their restriction to the PSAR mass chains
+  attribution     per-nuclide 60-day MHA doses of the reactor-cell leak (Box B), with FGR-11 + FGR-12 and with
+                  FGR-11 alone, and their restriction to the PSAR mass chains
   two-hour        2-hour doses of the 90-day EOL case, integrated over the Box B and Box C sub-run positions
   positions       dose-driver activities at F71 positions 2 and 6 and the share-weighted dose change
-  pit-rate        systems-pit leak rate that reproduces the PSAR 48.66 mrem, from parent-free compartment chains
+  enclosure-rate  MHA dose against the enclosure leak rates, from parent-free compartment chains, and the rate
+                  scale that reproduces the PSAR 48.66 mrem
   daughters       bound on the Cs, Rb and Sr daughters that the PSAR chains transport and this model retains
-  hand-check      analytic three-compartment I-131 dose, with I-131 bred from Te-131m and the A = 131 precursors
+  hand-check      analytic two-compartment I-131 dose, with I-131 bred from Te-131m and the A = 131 precursors
   iodine-vapour   EOL and MHA doses with the ICRP-72 elemental iodine vapour coefficients
   tritium         ORIGEN tritium of the FLiBe-U salt against the PSAR Sec. 11.1.1 production (1.5 Ci per MWd),
                   and its dose in each scenario
@@ -98,7 +99,7 @@ def _breathing(case: dict) -> float:
 
 def release(case: dict, box: str, rate: float | dict | None = None) -> pd.DataFrame:
     """ Whole-inventory release rate [Bq/s] of a box: its own removal rates from the run unless `rate` is given """
-    key = (case['out_prefix'], box, rate)
+    key = (case['out_prefix'], box, tuple(sorted(rate.items())) if isinstance(rate, dict) else rate)
     if key in _release_cache:
         return _release_cache[key].copy()
     case_prefix = {'boxB': 'box_B', 'boxC': 'box_C'}[box]
@@ -146,27 +147,26 @@ def f71_activity_and_lambda(position: int) -> tuple[dict[str, float], dict[str, 
     return atoms, becq, lam
 
 
-def chain_release_fraction(lam: float, eps_a: float, eps_b: float, eps_c: float, horizon_s: float) -> float:
-    """ Activity released from Box C over the horizon per initial Box A atom [Bq s], three-box parent-free chain """
-    m = np.zeros((4, 4))
+def chain_release_fraction(lam: float, eps_a: float, eps_b: float, horizon_s: float) -> float:
+    """ Activity released from Box B over the horizon per initial Box A atom [Bq s], two-box parent-free chain """
+    m = np.zeros((3, 3))
     m[0, 0] = -(lam + eps_a)
     m[1, 0], m[1, 1] = eps_a, -(lam + eps_b)
-    m[2, 1], m[2, 2] = eps_b, -(lam + eps_c)
-    m[3, 2] = eps_c * lam
-    return float((expm(m * horizon_s) @ np.array([1.0, 0.0, 0.0, 0.0]))[3])
+    m[2, 1] = eps_b * lam
+    return float((expm(m * horizon_s) @ np.array([1.0, 0.0, 0.0]))[2])
 
 
-def mha_rates(element: str) -> tuple[float, float, float]:
+def mha_rates(element: str) -> tuple[float, float]:
+    """ PSAR Table 13.1-1 enclosure rate of an element and the 1 %/d cell rate [1/s] """
     eps_a = drv.MHA_NOBLE_RATE_S if element in NOBLE else drv.MHA_OTHER_RATE_S
-    return eps_a, drv.MHA_CELL_RATE_S, drv.MHA_PIT_RATE_S
+    return eps_a, drv.MHA_CELL_RATE_S
 
 
 # ------------------------------------------------------------------------------------------------------------------
 
 def section_totals() -> None:
-    for name, case, box, tag in (('mha_pit', MHA, 'boxC', 'fgr11_fgr12'), ('mha_pit', MHA, 'boxC', 'fgr11'),
-                                 ('mha_cell', MHA, 'boxB', 'fgr11_fgr12'), ('eol_boxB', EOL, 'boxB', 'icrp72'),
-                                 ('eol_boxB', EOL, 'boxB', 'fgr11')):
+    for name, case, box, tag in (('mha', MHA, 'boxB', 'fgr11_fgr12'), ('mha', MHA, 'boxB', 'fgr11'),
+                                 ('eol_boxB', EOL, 'boxB', 'icrp72'), ('eol_boxB', EOL, 'boxB', 'fgr11')):
         rel = release(case, box)
         d = dose_mrem(rel, case, *DCF_SETS[tag])
         results[f'{name}_{tag}_mrem'] = d
@@ -180,27 +180,22 @@ def section_totals() -> None:
 
 
 def section_attribution() -> pd.DataFrame:
-    table = {}
-    for box in ('boxB', 'boxC'):
-        rel = release(MHA, box)
-        for tag in ('fgr11_fgr12', 'fgr11'):
-            table[f'{box}_{tag}'] = per_nuclide_mrem(rel, MHA, *DCF_SETS[tag])
-    df = pd.DataFrame(table).fillna(0.0).sort_values('boxC_fgr11_fgr12', ascending=False)
+    rel = release(MHA, 'boxB')
+    table = {f'boxB_{tag}': per_nuclide_mrem(rel, MHA, *DCF_SETS[tag]) for tag in ('fgr11_fgr12', 'fgr11')}
+    df = pd.DataFrame(table).fillna(0.0).sort_values('boxB_fgr11_fgr12', ascending=False)
     df['psar_chain'] = [_mass_number(n) in PSAR_CHAINS for n in df.index]
-    df['attenuation_B_over_C'] = df['boxB_fgr11_fgr12'] / df['boxC_fgr11_fgr12']
     df.index.name = 'nuclide'
     df.to_csv(os.path.join(RUN_DIR, 'paper_mha_attribution.csv'))
     print(df.head(12).to_string(float_format=lambda v: f'{v:.4f}'))
-    cols = ['boxC_fgr11_fgr12', 'boxC_fgr11', 'boxB_fgr11_fgr12', 'boxB_fgr11']
+    cols = ['boxB_fgr11_fgr12', 'boxB_fgr11']
     top = df.index[:10]
     rows = {'all others': df.loc[~df.index.isin(top), cols].sum(), 'total': df[cols].sum(),
             'PSAR chains': df.loc[df['psar_chain'], cols].sum(), 'outside chains': df.loc[~df['psar_chain'], cols].sum()}
     summary = pd.DataFrame(rows).T
-    summary['attenuation_B_over_C'] = summary['boxB_fgr11_fgr12'] / summary['boxC_fgr11_fgr12']
     print(summary.to_string(float_format=lambda v: f'{v:.4f}'))
-    te = df.loc[[n for n in df.index if n.startswith('te-')], 'boxC_fgr11_fgr12'].sum()
-    total = summary.loc['total', 'boxC_fgr11_fgr12']
-    print(f'tellurium in the pit release: {te:.4f} mrem, {100.0 * te / total:.2f} %')
+    te = df.loc[[n for n in df.index if n.startswith('te-')], 'boxB_fgr11_fgr12'].sum()
+    total = summary.loc['total', 'boxB_fgr11_fgr12']
+    print(f'tellurium in the cell leak: {te:.4f} mrem, {100.0 * te / total:.2f} %')
     results.update({'mha_attribution_totals': summary.to_dict(orient='index'), 'mha_tellurium_mrem': te})
     return df
 
@@ -212,7 +207,11 @@ def section_two_hour() -> None:
             step_end = {int(k): float(v['time']) for k, v in json5.load(f).items()}
         rows: dict[float, dict] = {}
         for step in (2, 3):
-            f71 = _find_case_f71(_step_case_dirs(case_prefix, step, EOL['out_prefix']), search_roots=[RUN_DIR])
+            case_dirs = _step_case_dirs(case_prefix, step, EOL['out_prefix'])
+            f71 = _find_case_f71(case_dirs, search_roots=[RUN_DIR])
+            if f71 is None:
+                raise FileNotFoundError(f'No F71 found for {case_prefix} step {step:04d}; searched {case_dirs} '
+                                        f'under {RUN_DIR}')
             index = get_f71_positions_index(f71)
             # F71 times count from the start of each sub-run; the box json holds the absolute end time.
             last = max(float(info['time']) for info in index.values())
@@ -230,14 +229,12 @@ def section_two_hour() -> None:
             print(f'{box} {tag:6s} D_2h = {d2h:.3e} rem (sub-run spacing {spacing.min():.0f} to {spacing.max():.0f} s)')
 
 
-def section_positions(attribution: pd.DataFrame | None) -> None:
+def section_positions(attribution: pd.DataFrame) -> None:
     _, a2, _ = f71_activity_and_lambda(2)
     _, a6, _ = f71_activity_and_lambda(6)
     for n in ('i-131', 'i-133', 'xe-133', 'te-132', 'te-129m', 'te-127m', 'kr-85', 'i-129', 'cs-137', 'h-3'):
         print(f'{n:8s} position 6 / position 2 = {a6[n] / a2[n]:.4f}')
-    if attribution is None:
-        attribution = pd.read_csv(os.path.join(RUN_DIR, 'paper_mha_attribution.csv'), index_col='nuclide')
-    shares = attribution['boxC_fgr11_fgr12']
+    shares = attribution['boxB_fgr11_fgr12']
 
     def weighted(doses: pd.Series, num: dict, den: dict) -> float:
         # First-order change: each nuclide's dose scales with its own source activity (daughters with the parent).
@@ -252,40 +249,40 @@ def section_positions(attribution: pd.DataFrame | None) -> None:
     print(f'MHA dose with position 6 instead of 2: {mha:+.2f} %; EOL dose with position 2 instead of 6: {eol:+.2f} %')
 
 
-def section_pit_rate(attribution: pd.DataFrame | None) -> None:
-    if attribution is None:
-        attribution = pd.read_csv(os.path.join(RUN_DIR, 'paper_mha_attribution.csv'), index_col='nuclide')
+def section_enclosure_rate(attribution: pd.DataFrame) -> None:
+    """ MHA dose when both PSAR Table 13.1-1 enclosure rates are scaled by one factor, the cell staying at 1 %/d """
     _, _, lam = f71_activity_and_lambda(2)
-    doses = attribution['boxC_fgr11_fgr12']
+    doses = attribution['boxB_fgr11_fgr12']
     doses = doses[doses > 1e-6 * doses.sum()]
     horizon = MHA['decay_days'] * DAY_S
 
     def nuclide_lambda(n: str) -> float:
         return lam.get(PARENT_OF.get(n, n), lam.get(n, 0.0))
 
-    def estimate(pit_pct_per_day: float, chains_only: bool = False) -> float:
-        eps_c = pit_pct_per_day * 1e-2 / DAY_S
+    def estimate(scale: float, chains_only: bool = False) -> float:
+        # Each contributor runs as a parent-free two-box chain with its own half-life (short-lived daughters with
+        # their parent), scaled to its ORIGEN cell-leak dose at the Table 13.1-1 rates.
         total = 0.0
         for n, d in doses.items():
             if chains_only and _mass_number(n) not in PSAR_CHAINS:
                 continue
-            src = PARENT_OF.get(n, n)
-            eps_a, eps_b, eps_1 = mha_rates(_element_of(src))
+            eps_a, eps_b = mha_rates(_element_of(PARENT_OF.get(n, n)))
             lam_n = nuclide_lambda(n)
-            total += d * (chain_release_fraction(lam_n, eps_a, eps_b, eps_c, horizon)
-                          / chain_release_fraction(lam_n, eps_a, eps_b, eps_1, horizon))
+            total += d * (chain_release_fraction(lam_n, scale * eps_a, eps_b, horizon)
+                          / chain_release_fraction(lam_n, eps_a, eps_b, horizon))
         return total
 
-    open_pit = estimate(1.0e4)
-    results['pit_rate_estimate_open_pit_mrem'] = open_pit
-    print(f'estimate at 1 %/d: {estimate(1.0):.3f} mrem; at a 1e4 %/d pit: {open_pit:.2f} mrem against the cell-exit '
-          f'dose of the run, {attribution["boxB_fgr11_fgr12"].sum():.2f} mrem')
-    for pct in (2.0, 3.0, 4.0, 5.0, 6.0, 8.0):
-        print(f'  L_pit = {pct:4.1f} %/d: {estimate(pct):6.2f} mrem (full), {estimate(pct, True):6.2f} mrem (chains)')
-    full = brentq(lambda p: estimate(p) - PSAR_MHA_MREM, 1.0, 1.0e3)
-    chains = brentq(lambda p: estimate(p, True) - PSAR_MHA_MREM, 1.0, 1.0e3)
-    results.update({'pit_rate_for_psar_dose_full_pct_per_day': full, 'pit_rate_for_psar_dose_chains_pct_per_day': chains})
-    print(f'L_pit reproducing {PSAR_MHA_MREM} mrem: {full:.2f} %/d (full inventory), {chains:.2f} %/d (PSAR chains)')
+    print(f'estimate at the Table 13.1-1 rates: {estimate(1.0):.3f} mrem (run: {doses.sum():.3f} mrem)')
+    for scale in (0.1, 0.2, 0.5, 2.0):
+        print(f'  enclosure rates x {scale:4.2f}: {estimate(scale):7.2f} mrem (full), {estimate(scale, True):7.2f} mrem '
+              f'(chains)')
+    fifth, fifth_chains = estimate(0.2), estimate(0.2, True)
+    full = brentq(lambda k: estimate(k) - PSAR_MHA_MREM, 1e-3, 10.0)
+    chains = brentq(lambda k: estimate(k, True) - PSAR_MHA_MREM, 1e-3, 10.0)
+    results.update({'mha_enclosure_rates_fifth_mrem': fifth, 'mha_enclosure_rates_fifth_chains_mrem': fifth_chains,
+                    'enclosure_rate_scale_for_psar_dose_full': full, 'enclosure_rate_scale_for_psar_dose_chains': chains})
+    print(f'enclosure-rate scale reproducing {PSAR_MHA_MREM} mrem: {full:.4f} (full inventory), {chains:.4f} '
+          f'(PSAR chains)')
 
 
 def section_daughters() -> None:
@@ -310,8 +307,7 @@ def section_daughters() -> None:
     total = 0.0
     for d, n0 in sorted(daughters.items(), key=lambda kv: -kv[1]):
         # Born at t = 0 in the enclosure and leaked at the PSAR rate of "all other nuclides".
-        released_bq = n0 * chain_release_fraction(lam[d], drv.MHA_OTHER_RATE_S, drv.MHA_CELL_RATE_S, drv.MHA_PIT_RATE_S,
-                                           horizon)
+        released_bq = n0 * chain_release_fraction(lam[d], drv.MHA_OTHER_RATE_S, drv.MHA_CELL_RATE_S, horizon)
         mrem = chi_q * (v * INH_FGR11.get(d, 0.0) + SUB_FGR12.get(d, 0.0) / DAY_S) * released_bq * MREM_PER_SV
         total += mrem
         if mrem > 1e-6:
@@ -321,25 +317,24 @@ def section_daughters() -> None:
 
 
 def section_hand_check() -> None:
-    """ I-131 through enclosure, cell and pit: initial I-131 plus I-131 bred from Te-131m and the A = 131 chain """
+    """ I-131 through enclosure and cell: initial I-131 plus I-131 bred from Te-131m and the A = 131 chain """
     atoms, becq, lam = f71_activity_and_lambda(2)
-    eps = (drv.MHA_OTHER_RATE_S, drv.MHA_CELL_RATE_S, drv.MHA_PIT_RATE_S)  # Te and I share the "other" rates
+    eps_a, eps_b = mha_rates('i')  # Te and I share the "other" enclosure rate
     lam_i, lam_te = lam['i-131'], lam['te-131m']
     # Sb-131, Sn-131 and Te-131 decay to I-131 within an hour; they enter as I-131 at t = 0.
     fast = sum(atoms.get(n, 0.0) for n in ('in-131', 'sn-131', 'sb-131', 'te-131'))
     horizon = MHA['decay_days'] * DAY_S
-    # States: Te-131m in A, B, C; I-131 in A, B, C; released I-131 activity [Bq s].
-    m = np.zeros((7, 7))
-    for l_, off in ((lam_te, 0), (lam_i, 3)):
-        m[off, off] = -(l_ + eps[0])
-        m[off + 1, off], m[off + 1, off + 1] = eps[0], -(l_ + eps[1])
-        m[off + 2, off + 1], m[off + 2, off + 2] = eps[1], -(l_ + eps[2])
-    for box in range(3):
-        m[3 + box, box] += lam_te  # Te-131m -> I-131 in the same box (beta and IT through Te-131)
-    m[6, 5] = eps[2] * lam_i
+    # States: Te-131m in A, B; I-131 in A, B; released I-131 activity [Bq s].
+    m = np.zeros((5, 5))
+    for l_, off in ((lam_te, 0), (lam_i, 2)):
+        m[off, off] = -(l_ + eps_a)
+        m[off + 1, off], m[off + 1, off + 1] = eps_a, -(l_ + eps_b)
+    for box in range(2):
+        m[2 + box, box] += lam_te  # Te-131m -> I-131 in the same box (beta and IT through Te-131)
+    m[4, 3] = eps_b * lam_i
 
     def released(n_te: float, n_i: float) -> float:
-        return float((expm(m * horizon) @ np.array([n_te, 0, 0, n_i, 0, 0, 0.0]))[6])
+        return float((expm(m * horizon) @ np.array([n_te, 0, n_i, 0, 0.0]))[4])
 
     factor = _chi_q(MHA) * _breathing(MHA) * INH_FGR11['i-131'] * MREM_PER_SV
     direct = released(0.0, atoms['i-131'])
@@ -353,7 +348,7 @@ def section_hand_check() -> None:
 
 
 def section_iodine_vapour() -> None:
-    for name, case, box, tag in (('eol_boxB', EOL, 'boxB', 'icrp72'), ('mha_pit', MHA, 'boxC', 'fgr11_fgr12')):
+    for name, case, box, tag in (('eol_boxB', EOL, 'boxB', 'icrp72'), ('mha', MHA, 'boxB', 'fgr11_fgr12')):
         inh, sub = DCF_SETS[tag]
         vapour = {**inh, **IODINE_VAPOUR}
         rel = release(case, box)
@@ -378,7 +373,7 @@ def section_tritium() -> None:
     """
     _, _, lam = f71_activity_and_lambda(2)
     lam_y = lam['h-3'] * 365.25 * DAY_S
-    for name, case, box, tag, position, years in (('mha', MHA, 'boxC', 'fgr11_fgr12', 2, 1.0),
+    for name, case, box, tag, position, years in (('mha', MHA, 'boxB', 'fgr11_fgr12', 2, 1.0),
                                                   ('eol', EOL, 'boxB', 'icrp72', 6, 5.0)):
         _, becq, _ = f71_activity_and_lambda(position)
         psar_bq = PSAR_TRITIUM_CI_PER_MWD * 365.25 * years * CI_BQ * (1.0 - math.exp(-lam_y * years)) / (lam_y * years)
@@ -396,9 +391,9 @@ def section_tritium() -> None:
 
 
 # The public-dose scenarios of the paper: the 90-day baseline leak scored with the ICRP-72 public set at 400 m, and
-# the PSAR MHA systems-pit release scored as the PSAR does (FGR-11 + FGR-12) at the 100 m site boundary.
+# the PSAR MHA reactor-cell leak scored with FGR-11 + FGR-12 at the 100 m site boundary.
 DOSE_HISTORY_CASES = (('eol', EOL, 'boxB', 'icrp72', '90-day baseline leak, Box B release\nICRP 72 public, 400 m'),
-                      ('mha', MHA, 'boxC', 'fgr11_fgr12', '60-day PSAR MHA, systems-pit release\nFGR 11 + FGR 12, 100 m'))
+                      ('mha', MHA, 'boxB', 'fgr11_fgr12', '60-day PSAR MHA, reactor-cell leak\nFGR 11 + FGR 12, 100 m'))
 FIG_DIR = LEAKY_BOX_ORIGEN_DIR / 'journal_paper' / 'figs'
 # One colour per nuclide across both panels (reference categorical order), so a nuclide keeps its colour.
 NUCLIDE_COLOURS = {'i-131': '#2a78d6', 'te-129m': '#eb6834', 'te-127m': '#1baf7a', 'te-132': '#eda100',
@@ -475,8 +470,8 @@ def plot_dose_history(histories: dict, fig_dir: str) -> str:
     return out
 
 
-SECTIONS = ('totals', 'attribution', 'two-hour', 'positions', 'pit-rate', 'daughters', 'hand-check', 'iodine-vapour',
-            'tritium', 'dose-history')
+SECTIONS = ('totals', 'attribution', 'two-hour', 'positions', 'enclosure-rate', 'daughters', 'hand-check',
+            'iodine-vapour', 'tritium', 'dose-history')
 
 
 def main(argv: list[str]) -> int:
@@ -487,6 +482,10 @@ def main(argv: list[str]) -> int:
         return 2
     attribution = None
     for s in chosen:
+        if s in ('positions', 'enclosure-rate') and attribution is None:
+            # Both weight by the per-nuclide cell-leak doses; computing them here keeps them from the current run.
+            print('=== attribution (needed by positions and enclosure-rate)', flush=True)
+            attribution = section_attribution()
         print(f'=== {s}', flush=True)
         if s == 'totals':
             section_totals()
@@ -496,8 +495,8 @@ def main(argv: list[str]) -> int:
             section_two_hour()
         elif s == 'positions':
             section_positions(attribution)
-        elif s == 'pit-rate':
-            section_pit_rate(attribution)
+        elif s == 'enclosure-rate':
+            section_enclosure_rate(attribution)
         elif s == 'daughters':
             section_daughters()
         elif s == 'hand-check':
@@ -509,7 +508,10 @@ def main(argv: list[str]) -> int:
         elif s == 'dose-history':
             section_dose_history()
     out = os.path.join(RUN_DIR, 'paper_numbers_psar.json')
-    previous = json.load(open(out)) if os.path.isfile(out) else {}
+    previous = {}
+    if set(chosen) != set(SECTIONS) and os.path.isfile(out):  # a full run drops keys no section emits any more
+        with open(out) as f:
+            previous = json.load(f)
     with open(out, 'w') as f:
         json.dump({**previous, **results}, f, indent=2, default=float)
     print(f'numbers: {out}')
