@@ -192,3 +192,5 @@ examples/**/*.xlsx
 AGENTS.md
 .kb/
 .collab/
+# Bekker MHA reproduction: local only, co-author's files not redistributed
+leaky_box_origen/lbox_JP/
