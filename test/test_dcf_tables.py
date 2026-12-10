@@ -35,6 +35,14 @@ ANCHORS = {
         'i-131': 8.89e-9,    # class D
         'pu-238': 1.06e-4,   # class W
     }),
+    'dcf_fgr11_inhalation_worker_class_d.csv': ('nuclide,dcf_sv_bq', {
+        'h-3': 1.73e-11,     # water vapour (V), no class D row
+        'co-60': 5.91e-8,    # classes W and Y only: the largest
+        'sr-90': 6.47e-8,    # class D, a fifth of class Y
+        'te-129m': 2.53e-9,  # class D, under class W (6.47e-9)
+        'i-131': 8.89e-9,    # class D
+        'pu-238': 1.06e-4,   # class W
+    }),
     'dcf_fgr11_submersion_worker.csv': ('nuclide,dcf_sv_per_bq_m3_day', {
         'h-3': 1.19e-15 * HR_TO_DAY,   # elemental
         'ar-41': 2.17e-10 * HR_TO_DAY,
@@ -170,6 +178,13 @@ def test_element_lookup_and_headings():
     assert fgr.element_from_heading('Anericiun') == 'Am'   # two wrong letters, long name
     assert fgr.element_from_heading('Labelled') is None
     assert fgr.element_from_heading('Table') is None
+
+
+def test_class_d_selection_prefers_class_d_and_falls_back_to_the_largest():
+    rows = [('te-132', 'D 2 10-1', 2.26e-9), ('te-132', 'W 2 10-1', 2.55e-9),
+            ('co-60', 'W 5 10-2', 3.0e-8), ('co-60', 'Y 5 10-2', 5.91e-8),
+            ('h-3', 'Vapor', 1.73e-11)]
+    assert fgr.class_d_by_nuclide(rows) == {'te-132': 2.26e-9, 'co-60': 5.91e-8, 'h-3': 1.73e-11}
 
 
 @pytest.mark.parametrize('label, element, expected', [

@@ -78,6 +78,7 @@ STEPS_PER_DAY = 2.0          # ORIGEN time-step density (journal method)
 ICRP72_INHAL = 'dcf_icrp72_inhalation_adult_max.csv'
 ICRP72_IMMERSION = 'dcf_icrp72_immersion_adult.csv'
 FGR11_INHAL = 'dcf_fgr11_inhalation_worker.csv'
+FGR11_INHAL_CLASS_D = 'dcf_fgr11_inhalation_worker_class_d.csv'  # class D where listed: the PSAR calculation's choice
 FGR11_SUBMERSION = 'dcf_fgr11_submersion_worker.csv'
 FGR12_SUBMERSION = 'dcf_fgr12_submersion.csv'
 DCF_ICRP72 = ('icrp72', ICRP72_INHAL, ICRP72_IMMERSION)
@@ -134,7 +135,7 @@ CASES: dict[str, dict[str, Any]] = {
         'box_B_leak_rate': MHA_BOX_B_RATES,
         'box_c_leak_rate': 0.0,         # the pit collects the released inventory
         'released_elements': MHA_LEAKED_ELEMENTS,
-        'dcf_tables': (DCF_PSAR,),      # FGR-11 inhalation and FGR-12 submersion, as the PSAR
+        'dcf_tables': (DCF_PSAR,),      # FGR-11 inhalation (largest class) and FGR-12 submersion
         'chi_q': MHA_CHI_Q_S_M3,
         'breathing_m3_s': MHA_BREATHING_M3_S,
         'box_c_rate_s': None,           # Box C enters no dose

@@ -113,6 +113,8 @@ def plot(conv: pd.DataFrame, fig_dir: str) -> str:
     ax.loglog(step_h, conv['boxC_max_abs_norm_pct'], 's-', color='tab:orange', label='Box C (collector)')
     ref = conv['boxB_max_abs_norm_pct'].iloc[-1] * (step_h / step_h.iloc[-1]) ** 2
     ax.loglog(step_h, ref, ':', color='0.4', label=r'second order ($\propto \Delta t^2$)')
+    # Box A has no feed, so ORIGEN solves it without step error; its 1.7e-4 % residual is the 6-digit output.
+    ax.plot([], [], linestyle='none', label='Box A (source): zero step error')
     ax.set_xlabel('feed interval [h]')
     ax.set_ylabel(r'max $|N_\mathrm{ORIGEN} - N_\mathrm{analytic}| / N_0$ [%]')
     ax.set_title('Xe-135, 12-day period: error against the feed interval')

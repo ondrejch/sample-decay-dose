@@ -9,6 +9,10 @@ Outputs (in leaky_box_origen/data/ unless --out-dir is given):
         lung clearance class (D/W/Y), vapour (V) or chemical form. The CSV keeps the LARGEST
         h_E,50 over the listed rows of each nuclide, which is the conservative choice when the
         chemical form of the release is unknown.
+  - dcf_fgr11_inhalation_worker_class_d.csv   nuclide,dcf_sv_bq
+        The same Table 2.1 h_E,50, taking class D wherever FGR-11 lists it and the largest listed row
+        otherwise. This is the selection of the MSRR PSAR MHA calculation, which used class D where two
+        classes were available (its author's email of 2026-12-09).
   - dcf_fgr11_submersion_worker.csv   nuclide,dcf_sv_per_bq_m3_day
         Table 2.3 effective dose equivalent rate per unit air concentration h_E,ext. FGR-11 tabulates
         it in Sv/hr per Bq/m^3 (see the table heading), and the CSV stores Sv/day per Bq/m^3 (x 24).
@@ -373,6 +377,17 @@ def max_by_nuclide(rows: list[tuple[str, float]]) -> dict[str, float]:
         if val > out.get(nuc, 0.0):
             out[nuc] = val
     return out
+
+
+def class_d_by_nuclide(rows: list[tuple[str, str, float]]) -> dict[str, float]:
+    """ Class-D value per nuclide over (nuclide, form, value) rows, the largest value where no class D is listed.
+
+    The form field begins with the clearance class letter (D, W, Y) or 'V' for vapour; the rest of the
+    field is the f1 value, which the scan often garbles.
+    """
+    largest = max_by_nuclide([(n, v) for n, _, v in rows])
+    class_d = max_by_nuclide([(n, v) for n, form, v in rows if form.strip().upper().startswith('D')])
+    return {n: class_d.get(n, v) for n, v in largest.items()}
 
 
 def write_csv(path: Path, data: dict[str, float], header: str) -> None:
@@ -1130,7 +1145,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Extract FGR-11 inhalation and submersion DCFs.")
     parser.add_argument("--pdf", action="append", default=None,
                         help="FGR-11 PDF (repeat for a second edition). Default: known files under PDF/")
-    parser.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR), help="Directory for the two CSVs")
+    parser.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR), help="Directory for the output CSVs")
     parser.add_argument("--audit", default=None,
                         help="Directory for per-row audit CSVs (fgr11_table21_rows.csv, fgr11_table23_rows.csv)")
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
@@ -1163,6 +1178,11 @@ def main(argv: list[str] | None = None) -> int:
                 if r.consistent and r.nuclide and not r.nuclide.startswith('?') and r.values[7]]
         data = {k: v * scale for k, v in max_by_nuclide(good).items()}
         write_csv(out_dir / fname, data, header)
+        if table == '2.1':
+            class_d = class_d_by_nuclide([(r.nuclide, r.form, r.values[7]) for r in rows
+                                          if r.consistent and r.nuclide and not r.nuclide.startswith('?')
+                                          and r.values[7]])
+            write_csv(out_dir / 'dcf_fgr11_inhalation_worker_class_d.csv', class_d, header)
         results[table] = (len(rows), len(bad), len(data))
         print(f"Table {table}: {len(rows)} rows, {len(bad)} unresolved, {len(data)} nuclides -> {out_dir / fname}")
     return 0 if all(v[1] == 0 for v in results.values()) else 2

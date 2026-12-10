@@ -154,14 +154,15 @@ byte-identical to the 2026-12-02 run.
 60-day dose at 100 m from the cell leak: **144.94 mrem** (144.9386), with FGR-11 inhalation and FGR-12
 air-submersion coefficients (142.57 mrem with FGR-11 submersion, the PSAR's choice). I-131 carries
 77.4 %, Te-129m 10.3 %, Te-132 5.6 %, Te-127m 4.0 %, I-132 1.2 % and carrier-bred H-3 0.06 % (0.082 mrem);
-submersion gives 2.4 % of the dose. The 11 PSAR mass chains carry 123.78 mrem. The release fraction
+submersion gives 2.4 % of the dose. The 12 PSAR mass chains carry 123.78 mrem. The release fraction
 without a dose coefficient peaks at 7.41 % at 0.01 d (Xe-137, Kr-89) and is 0.03 % by 0.51 d.
 
 The PSAR publishes 48.66 mrem from its own calculation: a MATLAB solution for mass chains 131-135, 137
 and 85, 87-91, FGR-11 class D inhalation and FGR-11 submersion, the dose rate integrated over 60 days.
-Scored that way, our 11-chain dose is 120.5 mrem, 2.48 times the published value. The dose is
-proportional to the enclosure leak rates (`psar_numbers.py enclosure-rate`: 48.66 mrem at 0.34 times the
-Table 13.1-1 rates, 0.39 on the 11 chains) and to the chain inventory. No model parameter is tuned toward
+Scored that way (`psar_numbers.py attribution`, class-D column), our 12-chain dose is 120.5 mrem, 2.48 times
+the published value. The dose is proportional to the enclosure leak rates (`psar_numbers.py enclosure-rate`:
+48.66 mrem at 0.34 times the Table 13.1-1 rates, 0.39 on the 12 chains, 0.40 on the chains scored with
+class D) and to the chain inventory. No model parameter is tuned toward
 the published value. The PSAR-calculation comparison is in `.collab/TASK-2026-12-09-psar-mha-jp-inputs.md`.
 
 ### Result (2026-12-02, FLiBe-U salt)

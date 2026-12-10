@@ -18,7 +18,7 @@ F71-based leakage simulations live.
   activity and the activity of one tracked nuclide (`tracked_nuclide`,
   `tracked_activity_bq`). The tracked nuclide is F-18 by default (`--track-nuclide`),
   the fluorine activation product in fluoride salt. F-19 is stable.
-- `extract_fgr11_dcf.py` regenerates the two FGR-11 DCF CSVs in `data/`.
+- `extract_fgr11_dcf.py` regenerates the three FGR-11 DCF CSVs in `data/`.
 - `extract_fgr12_dcf.py` regenerates the FGR-12 air-submersion CSV in `data/`.
 - `extract_icrp72_dcf.py` regenerates the four ICRP-72 DCF CSVs in `data/`.
 - `msrr_psar_eol/run_psar_eol_leaky_box.py` runs the MSRR PSAR cases of the journal paper
@@ -39,9 +39,9 @@ F71-based leakage simulations live.
 - Leaked elements: boxes A and B remove H, He, O, N, I, Br, Ar, Kr and Xe
   (`LEAKED_ELEMENTS`, one ORIGEN `removal` entry per element). All other elements,
   including decay daughters such as Rb, Sr, Cs and Ba, stay in the box. Box C has no
-  removal by default; it collects what box B releases. `_run_simulation` also takes one
-  `{element: rate}` mapping per box and a positive `box_C_leak_rate`, which makes box C a
-  third leaking compartment (the PSAR MHA chain).
+  removal by default; it collects what box B releases, as the systems pit does in the PSAR MHA.
+  `_run_simulation` also takes one `{element: rate}` mapping per box and a positive
+  `box_C_leak_rate`, which makes box C a third leaking compartment.
   `compute_dose_from_box` converts inventories to release rates for those elements
   only (`released_elements` overrides the list).
 - Environmental release: the release to the environment is the leak out of box B,
@@ -83,6 +83,7 @@ F71-based leakage simulations live.
 | File | Source | Quantity | Selection per nuclide | Rows |
 |---|---|---|---|---|
 | `dcf_fgr11_inhalation_worker.csv` | FGR-11 Table 2.1 | h_E,50 [Sv/Bq] (`dcf_sv_bq`) | largest value over the listed lung clearance classes (D/W/Y), vapour and chemical forms | 733 |
+| `dcf_fgr11_inhalation_worker_class_d.csv` | FGR-11 Table 2.1 | h_E,50 [Sv/Bq] (`dcf_sv_bq`) | class D where listed, otherwise the largest listed value (the PSAR MHA calculation's choice) | 733 |
 | `dcf_fgr11_submersion_worker.csv` | FGR-11 Table 2.3 | h_E,ext [Sv/day per Bq/m^3] (`dcf_sv_per_bq_m3_day`) | tabulated value x 24 (FGR-11 prints Sv/hr per Bq/m^3) | 27 |
 | `dcf_icrp72_inhalation_adult.csv` | ICRP-72 Table A.2, adult | e(50) [Sv/Bq] | Type F where listed, otherwise the fastest listed type (M, then S) | 738 |
 | `dcf_icrp72_anib26_1_adult.csv` | ICRP-72 Table A.2, adult | e(50) [Sv/Bq] | Type M where listed, otherwise the fastest listed type | 738 |

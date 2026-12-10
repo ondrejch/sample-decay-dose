@@ -6,12 +6,14 @@ Reads the driver's run directory (`drv.RUN_DIR`, now `run_2026-12-02/`: the EOL 
 case. Sections, each printing what the paper quotes:
 
   totals          60-day MHA and 90-day EOL doses of the runs, integrated from t = 0
-  attribution     per-nuclide 60-day MHA doses of the reactor-cell leak (Box B), with FGR-11 + FGR-12 and with
-                  FGR-11 alone, and their restriction to the PSAR mass chains
+  attribution     per-nuclide 60-day MHA doses of the reactor-cell leak (Box B), with FGR-11 + FGR-12, with
+                  FGR-11 alone, and with FGR-11 class D + FGR-11 submersion (the PSAR calculation's choice), and
+                  their restriction to the PSAR mass chains
   two-hour        2-hour doses of the 90-day EOL case, integrated over the Box B and Box C sub-run positions
   positions       dose-driver activities at F71 positions 2 and 6 and the share-weighted dose change
   enclosure-rate  MHA dose against the enclosure leak rates, from parent-free compartment chains, and the rate
-                  scale that reproduces the PSAR 48.66 mrem
+                  scale that reproduces the PSAR 48.66 mrem, for the full inventory and the PSAR chains of each
+                  coefficient set
   daughters       bound on the Cs, Rb and Sr daughters that the PSAR chains transport and this model retains
   hand-check      analytic two-compartment I-131 dose, with I-131 bred from Te-131m and the A = 131 precursors
   iodine-vapour   EOL and MHA doses with the ICRP-72 elemental iodine vapour coefficients
@@ -72,13 +74,15 @@ def _dcf(name: str) -> dict[str, float]:
 
 
 INH_FGR11 = _dcf(drv.FGR11_INHAL)
+INH_FGR11_CLASS_D = _dcf(drv.FGR11_INHAL_CLASS_D)
 SUB_FGR11 = _dcf(drv.FGR11_SUBMERSION)
 SUB_FGR12 = _dcf(drv.FGR12_SUBMERSION)
 INH_ICRP72 = _dcf(drv.ICRP72_INHAL)
 IMM_ICRP72 = _dcf(drv.ICRP72_IMMERSION)
 IODINE_VAPOUR = _dcf(ICRP72_IODINE_VAPOUR_CSV)
 DCF_SETS = {'fgr11_fgr12': (INH_FGR11, SUB_FGR12), 'fgr11': (INH_FGR11, SUB_FGR11),
-            'icrp72': (INH_ICRP72, IMM_ICRP72)}
+            'fgr11_class_d': (INH_FGR11_CLASS_D, SUB_FGR11), 'icrp72': (INH_ICRP72, IMM_ICRP72)}
+MHA_TAGS = ('fgr11_fgr12', 'fgr11', 'fgr11_class_d')
 
 
 def _mass_number(nuclide: str) -> int:
@@ -181,14 +185,14 @@ def section_totals() -> None:
 
 def section_attribution() -> pd.DataFrame:
     rel = release(MHA, 'boxB')
-    table = {f'boxB_{tag}': per_nuclide_mrem(rel, MHA, *DCF_SETS[tag]) for tag in ('fgr11_fgr12', 'fgr11')}
+    table = {f'boxB_{tag}': per_nuclide_mrem(rel, MHA, *DCF_SETS[tag]) for tag in MHA_TAGS}
     df = pd.DataFrame(table).fillna(0.0).sort_values('boxB_fgr11_fgr12', ascending=False)
     df['psar_chain'] = [_mass_number(n) in PSAR_CHAINS for n in df.index]
     df.index.name = 'nuclide'
     df.to_csv(os.path.join(RUN_DIR, 'paper_mha_attribution.csv'))
     print(df.head(12).to_string(float_format=lambda v: f'{v:.4f}'))
-    cols = ['boxB_fgr11_fgr12', 'boxB_fgr11']
-    top = df.index[:10]
+    cols = [f'boxB_{tag}' for tag in MHA_TAGS]
+    top = df.index[:11]  # the eleven rows of the paper's attribution table
     rows = {'all others': df.loc[~df.index.isin(top), cols].sum(), 'total': df[cols].sum(),
             'PSAR chains': df.loc[df['psar_chain'], cols].sum(), 'outside chains': df.loc[~df['psar_chain'], cols].sum()}
     summary = pd.DataFrame(rows).T
@@ -252,16 +256,16 @@ def section_positions(attribution: pd.DataFrame) -> None:
 def section_enclosure_rate(attribution: pd.DataFrame) -> None:
     """ MHA dose when both PSAR Table 13.1-1 enclosure rates are scaled by one factor, the cell staying at 1 %/d """
     _, _, lam = f71_activity_and_lambda(2)
-    doses = attribution['boxB_fgr11_fgr12']
-    doses = doses[doses > 1e-6 * doses.sum()]
     horizon = MHA['decay_days'] * DAY_S
 
     def nuclide_lambda(n: str) -> float:
         return lam.get(PARENT_OF.get(n, n), lam.get(n, 0.0))
 
-    def estimate(scale: float, chains_only: bool = False) -> float:
+    def estimate(scale: float, chains_only: bool = False, tag: str = 'fgr11_fgr12') -> float:
         # Each contributor runs as a parent-free two-box chain with its own half-life (short-lived daughters with
         # their parent), scaled to its ORIGEN cell-leak dose at the Table 13.1-1 rates.
+        doses = attribution[f'boxB_{tag}']
+        doses = doses[doses > 1e-6 * doses.sum()]
         total = 0.0
         for n, d in doses.items():
             if chains_only and _mass_number(n) not in PSAR_CHAINS:
@@ -272,17 +276,21 @@ def section_enclosure_rate(attribution: pd.DataFrame) -> None:
                           / chain_release_fraction(lam_n, eps_a, eps_b, horizon))
         return total
 
-    print(f'estimate at the Table 13.1-1 rates: {estimate(1.0):.3f} mrem (run: {doses.sum():.3f} mrem)')
+    run = attribution['boxB_fgr11_fgr12'].sum()
+    print(f'estimate at the Table 13.1-1 rates: {estimate(1.0):.3f} mrem (run: {run:.3f} mrem)')
     for scale in (0.1, 0.2, 0.5, 2.0):
         print(f'  enclosure rates x {scale:4.2f}: {estimate(scale):7.2f} mrem (full), {estimate(scale, True):7.2f} mrem '
               f'(chains)')
     fifth, fifth_chains = estimate(0.2), estimate(0.2, True)
     full = brentq(lambda k: estimate(k) - PSAR_MHA_MREM, 1e-3, 10.0)
     chains = brentq(lambda k: estimate(k, True) - PSAR_MHA_MREM, 1e-3, 10.0)
+    # The PSAR calculation's coefficient choice: FGR-11 class D inhalation and FGR-11 submersion, PSAR chains.
+    chains_d = brentq(lambda k: estimate(k, True, 'fgr11_class_d') - PSAR_MHA_MREM, 1e-3, 10.0)
     results.update({'mha_enclosure_rates_fifth_mrem': fifth, 'mha_enclosure_rates_fifth_chains_mrem': fifth_chains,
-                    'enclosure_rate_scale_for_psar_dose_full': full, 'enclosure_rate_scale_for_psar_dose_chains': chains})
+                    'enclosure_rate_scale_for_psar_dose_full': full, 'enclosure_rate_scale_for_psar_dose_chains': chains,
+                    'enclosure_rate_scale_for_psar_dose_chains_class_d': chains_d})
     print(f'enclosure-rate scale reproducing {PSAR_MHA_MREM} mrem: {full:.4f} (full inventory), {chains:.4f} '
-          f'(PSAR chains)')
+          f'(PSAR chains), {chains_d:.4f} (PSAR chains, FGR-11 class D + FGR-11 submersion)')
 
 
 def section_daughters() -> None:
