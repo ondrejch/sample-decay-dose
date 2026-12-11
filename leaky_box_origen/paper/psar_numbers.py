@@ -11,9 +11,10 @@ case. Sections, each printing what the paper quotes:
                   their restriction to the PSAR mass chains
   two-hour        2-hour doses of the 90-day EOL case, integrated over the Box B and Box C sub-run positions
   positions       dose-driver activities at F71 positions 2 and 6 and the share-weighted dose change
-  enclosure-rate  MHA dose against the enclosure leak rates, from parent-free compartment chains, and the rate
-                  scale that reproduces the PSAR 48.66 mrem, for the full inventory and the PSAR chains of each
-                  coefficient set
+  enclosure-rate  MHA dose against the enclosure leak rates, from parent-free compartment chains, for the full
+                  inventory and the PSAR chains
+  psar-inventory  PSAR Rev 2 Table 13.1-3 initial activities against the F71 position 2 inventory, and the 12-chain
+                  class-D dose scaled nuclide by nuclide to the PSAR inventory
   daughters       bound on the Cs, Rb and Sr daughters that the PSAR chains transport and this model retains
   hand-check      analytic two-compartment I-131 dose, with I-131 bred from Te-131m and the A = 131 precursors
   iodine-vapour   EOL and MHA doses with the ICRP-72 elemental iodine vapour coefficients
@@ -38,7 +39,6 @@ import json5
 import numpy as np
 import pandas as pd
 from scipy.linalg import expm
-from scipy.optimize import brentq
 
 from leaky_box_origen.LeakyBox import (
     BREATHING_RATE_M3_S, ICRP72_IODINE_VAPOUR_CSV, LEAKY_BOX_DATA_DIR, LEAKY_BOX_ORIGEN_DIR,
@@ -161,7 +161,7 @@ def chain_release_fraction(lam: float, eps_a: float, eps_b: float, horizon_s: fl
 
 
 def mha_rates(element: str) -> tuple[float, float]:
-    """ PSAR Table 13.1-1 enclosure rate of an element and the 1 %/d cell rate [1/s] """
+    """ PSAR Table 13.1-2 enclosure rate of an element and the 1 %/d cell rate [1/s] """
     eps_a = drv.MHA_NOBLE_RATE_S if element in NOBLE else drv.MHA_OTHER_RATE_S
     return eps_a, drv.MHA_CELL_RATE_S
 
@@ -254,7 +254,7 @@ def section_positions(attribution: pd.DataFrame) -> None:
 
 
 def section_enclosure_rate(attribution: pd.DataFrame) -> None:
-    """ MHA dose when both PSAR Table 13.1-1 enclosure rates are scaled by one factor, the cell staying at 1 %/d """
+    """ MHA dose when both PSAR Table 13.1-2 enclosure rates are scaled by one factor, the cell staying at 1 %/d """
     _, _, lam = f71_activity_and_lambda(2)
     horizon = MHA['decay_days'] * DAY_S
 
@@ -263,7 +263,7 @@ def section_enclosure_rate(attribution: pd.DataFrame) -> None:
 
     def estimate(scale: float, chains_only: bool = False, tag: str = 'fgr11_fgr12') -> float:
         # Each contributor runs as a parent-free two-box chain with its own half-life (short-lived daughters with
-        # their parent), scaled to its ORIGEN cell-leak dose at the Table 13.1-1 rates.
+        # their parent), scaled to its ORIGEN cell-leak dose at the Table 13.1-2 rates.
         doses = attribution[f'boxB_{tag}']
         doses = doses[doses > 1e-6 * doses.sum()]
         total = 0.0
@@ -277,24 +277,51 @@ def section_enclosure_rate(attribution: pd.DataFrame) -> None:
         return total
 
     run = attribution['boxB_fgr11_fgr12'].sum()
-    print(f'estimate at the Table 13.1-1 rates: {estimate(1.0):.3f} mrem (run: {run:.3f} mrem)')
-    for scale in (0.1, 0.2, 0.5, 2.0):
-        print(f'  enclosure rates x {scale:4.2f}: {estimate(scale):7.2f} mrem (full), {estimate(scale, True):7.2f} mrem '
-              f'(chains)')
-    fifth, fifth_chains = estimate(0.2), estimate(0.2, True)
-    full = brentq(lambda k: estimate(k) - PSAR_MHA_MREM, 1e-3, 10.0)
-    chains = brentq(lambda k: estimate(k, True) - PSAR_MHA_MREM, 1e-3, 10.0)
-    # The PSAR calculation's coefficient choice: FGR-11 class D inhalation and FGR-11 submersion, PSAR chains.
-    chains_d = brentq(lambda k: estimate(k, True, 'fgr11_class_d') - PSAR_MHA_MREM, 1e-3, 10.0)
-    results.update({'mha_enclosure_rates_fifth_mrem': fifth, 'mha_enclosure_rates_fifth_chains_mrem': fifth_chains,
-                    'enclosure_rate_scale_for_psar_dose_full': full, 'enclosure_rate_scale_for_psar_dose_chains': chains,
-                    'enclosure_rate_scale_for_psar_dose_chains_class_d': chains_d})
-    print(f'enclosure-rate scale reproducing {PSAR_MHA_MREM} mrem: {full:.4f} (full inventory), {chains:.4f} '
-          f'(PSAR chains), {chains_d:.4f} (PSAR chains, FGR-11 class D + FGR-11 submersion)')
+    print(f'estimate at the Table 13.1-2 rates: {estimate(1.0):.3f} mrem (run: {run:.3f} mrem)')
+    for scale in (0.2, 0.5, 2.0, 5.0):
+        full, chains = estimate(scale), estimate(scale, True)
+        results[f'mha_enclosure_rates_x{scale:g}_mrem'] = full
+        print(f'  enclosure rates x {scale:4.2f}: {full:7.2f} mrem (full), {chains:7.2f} mrem (chains)')
+
+
+# PSAR Rev 2 (July 2024) Table 13.1-3, initial activity released to the enclosure [Bq]. Nuclides the table lists
+# with 0 Bq (the Cs, Rb, Sr and Y chain members) are left out.
+PSAR_TABLE_13_1_3_BQ = {
+    'h-3': 3.92e13, 'te-131': 1.59e15, 'te-131m': 2.62e14, 'i-131': 1.77e15, 'xe-131m': 1.93e13,
+    'te-132': 2.64e15, 'i-132': 2.66e15, 'i-132m': 7.44e12, 'te-133': 2.06e15, 'te-133m': 2.30e15,
+    'i-133': 4.10e15, 'i-133m': 2.91e14, 'xe-133': 3.98e15, 'xe-133m': 1.18e14, 'te-134': 4.24e15,
+    'i-134': 4.78e15, 'i-134m': 2.30e14, 'te-135': 2.03e15, 'i-135': 3.86e15, 'xe-135': 3.83e15,
+    'xe-135m': 7.34e14, 'te-137': 2.50e14, 'i-137': 1.87e15, 'xe-137': 3.75e15, 'br-85': 7.83e14,
+    'kr-85': 4.70e13, 'kr-85m': 7.86e14, 'br-88': 1.05e15, 'kr-88': 2.13e15, 'br-89': 6.57e14,
+    'kr-89': 2.71e15, 'br-90': 3.36e14, 'kr-90': 2.81e15, 'br-91': 1.35e14, 'kr-91': 2.01e15,
+}
+
+
+def section_psar_inventory(attribution: pd.DataFrame) -> None:
+    """ PSAR Table 13.1-3 against the F71 position 2 activities, and the 12-chain dose on the PSAR inventory """
+    _, becq, _ = f71_activity_and_lambda(2)
+    ratio = {n: bq / becq[n] for n, bq in PSAR_TABLE_13_1_3_BQ.items() if becq.get(n)}
+    chain_ratios = sorted(r for n, r in ratio.items() if n not in ('h-3', 'kr-85'))
+    print('PSAR Table 13.1-3 / F71 position 2 activity:')
+    for n, r in sorted(ratio.items(), key=lambda kv: kv[1]):
+        print(f'  {n:8s} {r:6.3f}')
+    # The dose of a short-lived daughter follows its parent's inventory, the rest follows the nuclide's own.
+    fallback = float(np.median(chain_ratios))
+    doses = attribution['boxB_fgr11_class_d']
+    chains = doses[[_mass_number(n) in PSAR_CHAINS for n in doses.index]]
+    scaled = sum(d * ratio.get(PARENT_OF.get(n, n), ratio.get(n, fallback)) for n, d in chains.items())
+    results.update({'psar_inventory_ratio_min': chain_ratios[0], 'psar_inventory_ratio_max': chain_ratios[-1],
+                    'psar_inventory_ratio_i131': ratio['i-131'], 'psar_inventory_ratio_kr85': ratio['kr-85'],
+                    'psar_inventory_ratio_h3': ratio['h-3'], 'mha_chains_class_d_mrem': chains.sum(),
+                    'mha_chains_class_d_psar_inventory_mrem': scaled})
+    print(f'chain nuclides other than Kr-85: {chain_ratios[0]:.3f} to {chain_ratios[-1]:.3f}; Kr-85 '
+          f'{ratio["kr-85"]:.2f}; H-3 {ratio["h-3"]:.2f}')
+    print(f'12-chain dose, FGR-11 class D + FGR-11 submersion: {chains.sum():.3f} mrem; on the PSAR inventory '
+          f'{scaled:.3f} mrem ({scaled / PSAR_MHA_MREM:.4f} of the published {PSAR_MHA_MREM} mrem)')
 
 
 def section_daughters() -> None:
-    """ Upper estimate of the Cs/Rb/Sr daughters of the liberated inventory that PSAR Eq. 13.1-1 would transport """
+    """ Upper estimate of the Cs/Rb/Sr daughters of the liberated inventory that PSAR Eq. 13.1-2 would transport """
     atoms, _, lam = f71_activity_and_lambda(2)
     liberated = ('te', 'i', 'xe', 'br', 'kr')
     daughters: dict[str, float] = {}
@@ -478,8 +505,8 @@ def plot_dose_history(histories: dict, fig_dir: str) -> str:
     return out
 
 
-SECTIONS = ('totals', 'attribution', 'two-hour', 'positions', 'enclosure-rate', 'daughters', 'hand-check',
-            'iodine-vapour', 'tritium', 'dose-history')
+SECTIONS = ('totals', 'attribution', 'two-hour', 'positions', 'enclosure-rate', 'psar-inventory', 'daughters',
+            'hand-check', 'iodine-vapour', 'tritium', 'dose-history')
 
 
 def main(argv: list[str]) -> int:
@@ -490,9 +517,9 @@ def main(argv: list[str]) -> int:
         return 2
     attribution = None
     for s in chosen:
-        if s in ('positions', 'enclosure-rate') and attribution is None:
-            # Both weight by the per-nuclide cell-leak doses; computing them here keeps them from the current run.
-            print('=== attribution (needed by positions and enclosure-rate)', flush=True)
+        if s in ('positions', 'enclosure-rate', 'psar-inventory') and attribution is None:
+            # These weight by the per-nuclide cell-leak doses; computing them here keeps them from the current run.
+            print('=== attribution (needed by positions, enclosure-rate and psar-inventory)', flush=True)
             attribution = section_attribution()
         print(f'=== {s}', flush=True)
         if s == 'totals':
@@ -505,6 +532,8 @@ def main(argv: list[str]) -> int:
             section_positions(attribution)
         elif s == 'enclosure-rate':
             section_enclosure_rate(attribution)
+        elif s == 'psar-inventory':
+            section_psar_inventory(attribution)
         elif s == 'daughters':
             section_daughters()
         elif s == 'hand-check':

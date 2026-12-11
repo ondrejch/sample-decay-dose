@@ -5,7 +5,7 @@ Box A (enclosure) is solved exactly; Box B (cell) is fed, as in LeakyBox, with t
 the Box A outflow over each step and solved exactly within the step; the dose integrates the Box B release by
 trapezoid on the output grid, as the pipeline does. The reference solves the coupled A+B system continuously on a
 fine grid. Half-lives and the initial inventory are ORIGEN's (F71 position 2); branching fractions are ENSDF values
-typed in here. Rates: PSAR Table 13.1-1 (enclosure Te/I 0.005 %/d, Xe 0.05 %/d; cell 1 %/d); Sb stays in Box A.
+typed in here. Rates: PSAR Rev 2 Table 13.1-2 (enclosure Te/I 0.001 %/d, Xe 0.01 %/d; cell 1 %/d); Sb stays in Box A.
 
 At the pipeline's 12 h step the emulation reproduces the ORIGEN per-nuclide doses of `paper_mha_attribution.csv`
 to four digits, which checks the branching data. The per-nuclide 60-day doses at each step go to

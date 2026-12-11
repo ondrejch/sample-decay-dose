@@ -7,10 +7,10 @@ Two cases share one driver and one run directory:
         journal-standard leak rates (Box A 1 %/d, Box B 0.1 %/d), 90-day horizon, ICRP-72 and
         FGR-11 dose coefficients, and the RG 1.145 / 400 m chi/Q schedule.
 
-  mha - the methodology of the PSAR Rev 0 Section 13.1.1 Maximum Hypothetical Accident. The
-        one-year source term (f71 position 2) liberates Te, I, Xe, Br and Kr (PSAR Table 13.1-1)
-        together with the other enclosure gases H, He, O, N and Ar. They leak from the reactor
-        enclosure (Box A: 0.05 %/d for Ar, Kr and Xe, 0.005 %/d for the rest) into the reactor cell
+  mha - the methodology of the PSAR Rev 2 (July 2024) Section 13.1.1 Maximum Hypothetical Accident. The
+        one-year source term (f71 position 2) liberates Te, I, Xe, Br, Kr and H-3 (PSAR Table 13.1-2)
+        together with the other enclosure gases He, O, N and Ar. They leak from the reactor
+        enclosure (Box A: 0.01 %/d for Ar, Kr and Xe, 0.001 %/d for the rest) into the reactor cell
         (Box B), which leaks at 1 %/d into the systems pit (Box C). The pit is no holdup volume: the
         PSAR calculation counts the pit inventory as released (J. Bekker, 2026-12-09), so the
         atmospheric release is the cell leak and Box C collects it without outflow. Dose: 60 days,
@@ -86,14 +86,14 @@ DCF_FGR11 = ('fgr11', FGR11_INHAL, FGR11_SUBMERSION)
 # PSAR Sec. 13.1.1 combines FGR-11 inhalation with FGR-12 external (air-submersion) coefficients.
 DCF_PSAR = ('fgr11_fgr12', FGR11_INHAL, FGR12_SUBMERSION)
 
-# PSAR Sec. 13.1.1 MHA assumptions (Table 13.1-1, Eqs. 13.1-5/13.1-8, Ref. 13.4-9).
+# PSAR Rev 2 Sec. 13.1.1 MHA assumptions (Table 13.1-2; Ch. 6 Sec. 6.2.2.4 design leak rate 0.01 %/d).
 DAY_S = 86400.0
-MHA_NOBLE_RATE_S = 0.05e-2 / DAY_S      # enclosure leak, noble-gas radionuclides
-MHA_OTHER_RATE_S = 0.005e-2 / DAY_S     # enclosure leak, all other nuclides
+MHA_NOBLE_RATE_S = 0.01e-2 / DAY_S      # enclosure leak, noble-gas radionuclides
+MHA_OTHER_RATE_S = 0.001e-2 / DAY_S     # enclosure leak, all other nuclides (10 % of the noble rate)
 MHA_CELL_RATE_S = 1e-2 / DAY_S          # reactor cell leak, all gases
 # The systems pit holds nothing up: the PSAR calculation counts what enters the pit as released, so
 # the cell leak is the atmospheric release and Box C is a collector (J. Bekker, 2026-12-09).
-# Table 13.1-1 liberates 100 % of Te, I, Xe, Br and Kr at the start of the MHA. H, He, O, N and Ar
+# Table 13.1-2 liberates 100 % of Te, I, Xe, Br, Kr and H-3 at the start of the MHA. He, O, N and Ar
 # are gases in the enclosure as well and leak with them, Ar at the noble-gas rate, so the released set
 # is the nine journal elements plus Te. Daughters of other elements (Cs, Rb, Sr) stay in the box they
 # are born in, because element-level removal of Cs/Rb would also release the salt's own Cs/Rb.
@@ -102,7 +102,7 @@ MHA_BOX_A_RATES: dict[str, float] = {**{ele: MHA_NOBLE_RATE_S for ele in ('ar', 
                                      **{ele: MHA_OTHER_RATE_S
                                         for ele in ('h', 'he', 'o', 'n', 'i', 'br', 'te')}}
 MHA_BOX_B_RATES: dict[str, float] = {ele: MHA_CELL_RATE_S for ele in MHA_LEAKED_ELEMENTS}
-MHA_CHI_Q_S_M3 = 1.0 / 115.6            # Eq. 13.1-5, 100 m, class F, 1 m/s (Fig. 13.1-1; 1/70 in the wake)
+MHA_CHI_Q_S_M3 = 1.0 / 115.6            # Rev 2 Eq. 13.1-6 / Table 13.1-4, 100 m, class F, 1 m/s (1/70 in the wake)
 MHA_BREATHING_M3_S = 0.958 * 24.0 / DAY_S   # ICRP-23 reference man, 22.992 m^3/d
 MHA_DOSE_MREM = 48.66                   # PSAR fit to Fig. 13.1-1 integrated over 60 d at 100 m
 

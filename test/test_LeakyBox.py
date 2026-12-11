@@ -959,8 +959,8 @@ class TestRunSimulationRemovalRates(unittest.TestCase):
         self.assertEqual(recorded['box_C']['removal_rate_s'], 0.0)
 
     def test_psar_mha_driver_rates_release_te_from_the_cell(self):
-        # The PSAR MHA configuration: enclosure noble gases at 0.05 %/d and the other liberated elements
-        # (Te included) at 0.005 %/d, the cell at 1 %/d for every released element. The systems pit holds
+        # The PSAR Rev 2 MHA configuration (Table 13.1-2): enclosure noble gases at 0.01 %/d and the other
+        # liberated elements (Te included) at 0.001 %/d, the cell at 1 %/d for every released element. The systems pit holds
         # nothing up, so the cell leak is the release and Box C collects it without outflow.
         from leaky_box_origen.LeakyBox import _run_removal_rates
         from leaky_box_origen.msrr_psar_eol import run_psar_eol_leaky_box as drv
@@ -972,9 +972,9 @@ class TestRunSimulationRemovalRates(unittest.TestCase):
         for rates in (rates_A, rates_B):
             self.assertEqual(set(rates), set(released))
         for ele in ('ar', 'kr', 'xe'):
-            self.assertAlmostEqual(rates_A[ele] * day, 0.05e-2)
+            self.assertAlmostEqual(rates_A[ele] * day / 0.01e-2, 1.0)
         for ele in ('h', 'he', 'o', 'n', 'i', 'br', 'te'):
-            self.assertAlmostEqual(rates_A[ele] * day, 0.005e-2)
+            self.assertAlmostEqual(rates_A[ele] * day / 0.001e-2, 1.0)
         self.assertEqual({round(r * day, 12) for r in rates_B.values()}, {1e-2})
         self.assertEqual(rates_C, {})
         self.assertEqual((mha['release_box'], mha['dose_boxes']), ('boxB', ('boxB',)))

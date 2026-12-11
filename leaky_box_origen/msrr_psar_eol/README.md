@@ -1,8 +1,8 @@
-# MSRR PSAR Rev 0 — EOL isotopics (ORIGEN bounding case)
+# MSRR PSAR Rev 2 — EOL isotopics (ORIGEN bounding case)
 
 ORIGEN-AR burn that computes the end-of-life fuel isotopics for the MSRR
 (1 MWth molten-salt research reactor) from the bounding assumptions in the
-MSRR Preliminary Safety Analysis Report (PSAR), Rev 0. This is the source-term input
+MSRR Preliminary Safety Analysis Report (PSAR), Rev 2 (July 2024). This is the source-term input
 (Box A inventory) for the MSRR PSAR test case of the leaky-box paper.
 
 Full distilled notes (inputs, derivation, caveats, integration): `.kb/msrr-psar-eol-origen.md`.
@@ -14,7 +14,7 @@ Full distilled notes (inputs, derivation, caveats, integration): `.kb/msrr-psar-
 - **No UF4 addition** over the lifetime (PSAR 5-year bounding simulation).
 - Constant 1 MWth, continuous critical operation.
 
-## Inputs (all from `SMD-MSRR-dev/ACU_PSAR_REV_0.txt`)
+## Inputs (all from `SMD-MSRR-dev/ACU_PSAR_REV_2.txt`; Rev 2 gives the same fuel basis)
 
 | Quantity | Value | PSAR source |
 |---|---|---|
@@ -105,7 +105,7 @@ python3 leaky_box_origen/msrr_psar_eol/run_psar_eol_leaky_box.py all mha    # PS
 The driver takes `[phase] [case]`: phase `sim | dose | report | all`, case `eol | mha`
 (default `all eol`). `mha` carries out the PSAR §13.1.1 Maximum Hypothetical Accident
 methodology instead: f71 position 2 (one year), the enclosure → cell → systems pit chain as Boxes
-A → B → C with per-element rates (Box A 0.05 %/day noble gases and 0.005 %/day the others, Te
+A → B → C with per-element rates (Box A 0.01 %/day noble gases and 0.001 %/day the others, Te
 included; Box B 1 %/day for all; Box C a collector), the cell leak as the release, 60-day horizon,
 FGR-11 inhalation and FGR-12 air-submersion coefficients at the PSAR's constant χ/Q = 1/115.6 s/m³
 (100 m, class F, 1 m/s) and the ICRP-23 0.958 m³/h breathing rate. `report` prints the Box B
@@ -128,42 +128,40 @@ volume would be ~1 cm³ and the dose wrong by ~5 orders of magnitude.
 0.1 %/day, Box C no removal. Leaked elements: H, He, O, N, I, Br, Ar, Kr, Xe.
 
 **PSAR Ch. 13 consistency.** These are the journal's standard rates, *not*
-the MHA rates of PSAR §13.1.1 (Table 13.1-1): enclosure 0.05 %/day
-(noble gases) / 0.005 %/day (other nuclides), cell 1 %/day (all gases). Box A
-(1 %/day) matches the cell rate; Box B (0.1 %/day) is 2× the enclosure
-noble-gas rate and 20× the non-noble rate. The `mha` case below carries out
+the MHA rates of PSAR §13.1.1 (Rev 2 Table 13.1-2): enclosure 0.01 %/day
+(noble gases) / 0.001 %/day (other nuclides), cell 1 %/day (all gases). Box A
+(1 %/day) matches the cell rate; Box B (0.1 %/day) is 10× the enclosure
+noble-gas rate and 100× the non-noble rate. The `mha` case below carries out
 the PSAR methodology itself, with Te added to the released set and the systems
 pit as the collector. MHA
 reference dose: 48.66 mrem at 100 m over 60 d (FGR-11,
 χ/Q = 1/115.6 s/m³). See `.kb/msrr-psar-eol-origen.md` for the full check.
 
-### MHA result (2026-12-09 rerun of the 2026-12-02 FLiBe-U case)
+### MHA result (2026-12-11 rerun at the PSAR Rev 2 rates)
 
 `mha` follows the compartment chain of PSAR §13.1.1: the reactor enclosure leaks into the reactor cell
-and the cell into the systems pit. The pit holds nothing up. PSAR Eq. 13.1-2 writes the release from the
+and the cell into the systems pit. The pit holds nothing up. PSAR Eq. 13.1-3 writes the release from the
 pit inventory with a rate `L_pit` it never quantifies, and the calculation behind §13.1.1 counts the pit
 inventory as released (J. Bekker, 2026-12-09), so the release rate is the cell leak. Box A is the
-enclosure (Ar/Kr/Xe at 0.05 %/day, H/He/O/N/I/Br/**Te** at 0.005 %/day), Box B the cell (all ten elements
-at 1 %/day) and Box C the pit, run as a collector. The source term is f71 position 2 (one operating year)
-and the horizon is 60 days. The dose step uses FGR-11 inhalation and FGR-12 submersion, χ/Q = 1/115.6 s/m³
-as a constant, and the ICRP-23 breathing rate of 0.958 m³/h.
+enclosure (Ar/Kr/Xe at 0.01 %/day, H/He/O/N/I/Br/**Te** at 0.001 %/day; Rev 2 Table 13.1-2 and the Ch. 6
+design leak rate of 0.01 %/day at +2 psig), Box B the cell (all ten elements at 1 %/day) and Box C the pit,
+run as a collector. The source term is f71 position 2 (one operating year) and the horizon is 60 days. The dose
+step uses FGR-11 inhalation and FGR-12 submersion, χ/Q = 1/115.6 s/m³ as a constant, and the ICRP-23 breathing
+rate of 0.958 m³/h.
 
-The 2026-12-09 rerun changed only Box C (collector instead of a 1 %/day leak); the Box B json is
-byte-identical to the 2026-12-02 run.
-
-60-day dose at 100 m from the cell leak: **144.94 mrem** (144.9386), with FGR-11 inhalation and FGR-12
-air-submersion coefficients (142.57 mrem with FGR-11 submersion, the PSAR's choice). I-131 carries
-77.4 %, Te-129m 10.3 %, Te-132 5.6 %, Te-127m 4.0 %, I-132 1.2 % and carrier-bred H-3 0.06 % (0.082 mrem);
-submersion gives 2.4 % of the dose. The 12 PSAR mass chains carry 123.78 mrem. The release fraction
+60-day dose at 100 m from the cell leak: **29.00 mrem** (29.0015), with FGR-11 inhalation and FGR-12
+air-submersion coefficients (28.53 mrem with FGR-11 submersion, the PSAR's choice). I-131 carries
+77.4 %, Te-129m 10.3 %, Te-132 5.6 %, Te-127m 4.0 %, I-132 1.2 % and carrier-bred H-3 0.06 % (0.016 mrem);
+submersion gives 2.4 % of the dose. The 12 PSAR mass chains carry 24.77 mrem. The release fraction
 without a dose coefficient peaks at 7.41 % at 0.01 d (Xe-137, Kr-89) and is 0.03 % by 0.51 d.
 
 The PSAR publishes 48.66 mrem from its own calculation: a MATLAB solution for mass chains 131-135, 137
 and 85, 87-91, FGR-11 class D inhalation and FGR-11 submersion, the dose rate integrated over 60 days.
-Scored that way (`psar_numbers.py attribution`, class-D column), our 12-chain dose is 120.5 mrem, 2.48 times
-the published value. The dose is proportional to the enclosure leak rates (`psar_numbers.py enclosure-rate`:
-48.66 mrem at 0.34 times the Table 13.1-1 rates, 0.39 on the 12 chains, 0.40 on the chains scored with
-class D) and to the chain inventory. No model parameter is tuned toward
-the published value. The PSAR-calculation comparison is in `.collab/TASK-2026-12-09-psar-mha-jp-inputs.md`.
+Scored that way (`psar_numbers.py attribution`, class-D column), our 12-chain dose is 24.11 mrem, half the
+published value. The difference is the initial inventory: Rev 2 Table 13.1-3 lists activities 1.91-2.23 times
+the F71 position 2 activities for the chain nuclides below one year (I-131 1.96, Kr-85 8.6), and scaling the
+12-chain dose nuclide by nuclide to it gives 47.35 mrem, 97 % of the published value
+(`psar_numbers.py psar-inventory`). No model parameter is tuned toward the published value.
 
 ### Result (2026-12-02, FLiBe-U salt)
 
@@ -204,7 +202,7 @@ negligible.
 
 ## References
 
-- `SMD-MSRR-dev/ACU_PSAR_REV_0.txt` — PSAR Rev 0.
+- `SMD-MSRR-dev/ACU_PSAR_REV_2.txt` — PSAR Rev 2 (July 2024).
 - `SMD-MSRR-dev/00runs/origen-msrr-eol/HANDOFF.md` — original spec.
 - SCALE 6.3.3 manual, ORIGEN module §5.1.5.
 - KB note: `smd-msrr-dev/acu-psar-rev-0-no-eol-isotopics` (Basic Memory).

@@ -21,12 +21,14 @@ directories they read, which git also ignores.
   - `two-hour`: the 2-hour EOL doses, integrated over the internal positions of the Box B and Box C sub-runs. F71
     times count from the start of each sub-run, so the script anchors them to the end time in the box json.
   - `positions`: dose-driver activities at F71 positions 2 and 6 and the share-weighted dose change. This section
-    and `enclosure-rate` weight by the per-nuclide cell-leak doses, so `attribution` runs first if it was not requested.
-  - `enclosure-rate`: the MHA dose when both PSAR Table 13.1-1 enclosure leak rates are scaled by one factor, and
-    the factor that reproduces the published 48.66 mrem, for the full inventory and the PSAR chains on FGR-11 +
-    FGR-12, and for the PSAR chains on the class-D set. Each contributor runs as a parent-free two-box chain with
-    its own half-life (short-lived daughters with their parent), scaled to its ORIGEN cell-leak dose.
-  - `daughters`: an upper estimate of the Cs, Rb and Sr daughters of the liberated inventory that PSAR Eq. 13.1-1
+    `enclosure-rate` and `psar-inventory` weight by the per-nuclide cell-leak doses, so `attribution` runs first if
+    it was not requested.
+  - `enclosure-rate`: the MHA dose when both PSAR Rev 2 Table 13.1-2 enclosure leak rates are scaled by one factor,
+    for the full inventory and the PSAR chains. Each contributor runs as a parent-free two-box chain with its own
+    half-life (short-lived daughters with their parent), scaled to its ORIGEN cell-leak dose.
+  - `psar-inventory`: the PSAR Rev 2 Table 13.1-3 initial activities (typed into the script) against the F71
+    position 2 activities, and the 12-chain class-D dose scaled nuclide by nuclide to the PSAR inventory.
+  - `daughters`: an upper estimate of the Cs, Rb and Sr daughters of the liberated inventory that PSAR Eq. 13.1-2
     transports and this model keeps in the salt.
   - `hand-check`: the analytic two-box I-131 dose, with I-131 bred from Te-131m and the fast A = 131 precursors.
   - `iodine-vapour`: EOL and MHA doses with the ICRP-72 Table A.3 elemental iodine vapour coefficients.
