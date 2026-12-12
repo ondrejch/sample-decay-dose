@@ -8,7 +8,9 @@ Two cases share one driver and one run directory:
         FGR-11 dose coefficients, and the RG 1.145 / 400 m chi/Q schedule.
 
   mha - the methodology of the PSAR Rev 2 (July 2024) Section 13.1.1 Maximum Hypothetical Accident. The
-        one-year source term (f71 position 2) liberates Te, I, Xe, Br, Kr and H-3 (PSAR Table 13.1-2)
+        source term is the inventory after five years at 1 MWth (the 5 MW-year maximum cumulative run of
+        PSAR Ch. 4, the EOL f71 position). The "1 MW-year" of Table 13.1-2 is read as 1 MWth operation;
+        Table 13.1-3 matches a five-year history (Kr-85). It liberates Te, I, Xe, Br, Kr and H-3 (PSAR Table 13.1-2)
         together with the other enclosure gases He, O, N and Ar. They leak from the reactor
         enclosure (Box A: 0.01 %/d for Ar, Kr and Xe, 0.001 %/d for the rest) into the reactor cell
         (Box B), which leaks at 1 %/d into the systems pit (Box C). The pit is no holdup volume: the
@@ -127,7 +129,7 @@ CASES: dict[str, dict[str, Any]] = {
         'plot_mha_dose': False,
     },
     'mha': {
-        'f71_time_s': 3.15576e7,        # position 2: one year of operation (1 MW-year)
+        'f71_time_s': 1.57788e8,        # end of the fifth operating year, as the EOL case
         'decay_days': 60.0,
         'out_prefix': 'f71_psar_mha_60d',
         'plot_isotopes': ('te-132', 'i-131', 'i-133', 'xe-133', 'kr-85'),

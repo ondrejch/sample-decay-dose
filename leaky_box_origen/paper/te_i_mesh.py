@@ -4,7 +4,7 @@
 Box A (enclosure) is solved exactly; Box B (cell) is fed, as in LeakyBox, with the endpoint (trapezoid) average of
 the Box A outflow over each step and solved exactly within the step; the dose integrates the Box B release by
 trapezoid on the output grid, as the pipeline does. The reference solves the coupled A+B system continuously on a
-fine grid. Half-lives and the initial inventory are ORIGEN's (F71 position 2); branching fractions are ENSDF values
+fine grid. Half-lives and the initial inventory are ORIGEN's (the MHA F71 position); branching fractions are ENSDF values
 typed in here. Rates: PSAR Rev 2 Table 13.1-2 (enclosure Te/I 0.001 %/d, Xe 0.01 %/d; cell 1 %/d); Sb stays in Box A.
 
 At the pipeline's 12 h step the emulation reproduces the ORIGEN per-nuclide doses of `paper_mha_attribution.csv`
@@ -42,7 +42,7 @@ EPS_A = {'te': pn.drv.MHA_OTHER_RATE_S, 'i': pn.drv.MHA_OTHER_RATE_S, 'xe': pn.d
 EPS_B = {'te': pn.drv.MHA_CELL_RATE_S, 'i': pn.drv.MHA_CELL_RATE_S, 'xe': pn.drv.MHA_CELL_RATE_S, 'sb': 0.0}
 HORIZON = 60.0 * DAY
 
-atoms, _, lam_all = pn.f71_activity_and_lambda(2)
+atoms, _, lam_all = pn.f71_activity_and_lambda(pn.case_position(pn.MHA['f71_time_s']))
 n = len(NUC)
 idx = {k: i for i, k in enumerate(NUC)}
 lam = np.array([lam_all[k] for k in NUC])

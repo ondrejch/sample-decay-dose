@@ -7,7 +7,7 @@ directories they read, which git also ignores.
 | Script | Reads | Produces | Paper items |
 |---|---|---|---|
 | `xe_convergence.py [run\|analyse\|all]` | `run_2026-10-23/leaky_boxes_xe13*_spd*.json` | `convergence.csv`, `conservation.csv`, `figs/leaky_boxes_xe135_convergence.png` | Xe-135 step sweep, Xe-136 conservation and its trapezoid excess (Section 5, Appendix A) |
-| `te_i_mesh.py` | `msrr_psar_eol.f71` position 2, `paper_mha_attribution.csv` | `paper_te_i_mesh.csv` | Te-I time-mesh refinement of the MHA (A = 131-135 chains, 24 h to 15 min against a continuous solution) |
+| `te_i_mesh.py` | `msrr_psar_eol.f71` MHA position, `paper_mha_attribution.csv` | `paper_te_i_mesh.csv` | Te-I time-mesh refinement of the MHA (A = 131-135 chains, 24 h to 15 min against a continuous solution) |
 | `psar_numbers.py [section ...]` | the driver's run directory, `run_2026-12-02/` (EOL and MHA runs, `msrr_psar_eol.f71`) | `paper_numbers_psar.json`, `paper_mha_attribution.csv`, dose-history CSVs and figure | Part II numbers listed below |
 
 - `xe_convergence.py run` repeats the ORIGEN runs (SCALE, about an hour). It sizes Box A from the driver's
@@ -27,7 +27,7 @@ directories they read, which git also ignores.
     for the full inventory and the PSAR chains. Each contributor runs as a parent-free two-box chain with its own
     half-life (short-lived daughters with their parent), scaled to its ORIGEN cell-leak dose.
   - `psar-inventory`: the PSAR Rev 2 Table 13.1-3 initial activities (typed into the script) against the F71
-    position 2 activities, and the 12-chain class-D dose scaled nuclide by nuclide to the PSAR inventory.
+    MHA activities, and the 12-chain class-D dose scaled nuclide by nuclide to the PSAR inventory.
   - `daughters`: an upper estimate of the Cs, Rb and Sr daughters of the liberated inventory that PSAR Eq. 13.1-2
     transports and this model keeps in the salt.
   - `hand-check`: the analytic two-box I-131 dose, with I-131 bred from Te-131m and the fast A = 131 precursors.

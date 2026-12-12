@@ -10,10 +10,11 @@ case. Sections, each printing what the paper quotes:
                   FGR-11 alone, and with FGR-11 class D + FGR-11 submersion (the PSAR calculation's choice), and
                   their restriction to the PSAR mass chains
   two-hour        2-hour doses of the 90-day EOL case, integrated over the Box B and Box C sub-run positions
-  positions       dose-driver activities at F71 positions 2 and 6 and the share-weighted dose change
+  positions       dose-driver activities at F71 positions 2 (one year) and 6 (five years, both cases) and the
+                  share-weighted dose change of a one-year inventory
   enclosure-rate  MHA dose against the enclosure leak rates, from parent-free compartment chains, for the full
                   inventory and the PSAR chains
-  psar-inventory  PSAR Rev 2 Table 13.1-3 initial activities against the F71 position 2 inventory, and the 12-chain
+  psar-inventory  PSAR Rev 2 Table 13.1-3 initial activities against the MHA F71 inventory, and the 12-chain
                   class-D dose scaled nuclide by nuclide to the PSAR inventory
   daughters       bound on the Cs, Rb and Sr daughters that the PSAR chains transport and this model retains
   hand-check      analytic two-compartment I-131 dose, with I-131 bred from Te-131m and the A = 131 precursors
@@ -28,6 +29,7 @@ directory.
 
 Usage:  python -m leaky_box_origen.paper.psar_numbers [section ...]      (default: all sections)
 """
+import functools
 import json
 import math
 import os
@@ -143,6 +145,13 @@ def per_nuclide_mrem(rel: pd.DataFrame, case: dict, inh: dict, sub: dict) -> pd.
     return pd.Series(doses).sort_values(ascending=False)
 
 
+@functools.cache
+def case_position(f71_time_s: float) -> int:
+    """ F71 position whose time is a case's f71_time_s (the MHA and EOL cases both start at the end of year 5) """
+    index = get_f71_positions_index(drv.F71_PATH)
+    return next(pos for pos, info in index.items() if math.isclose(float(info['time']), f71_time_s, rel_tol=1e-4))
+
+
 def f71_activity_and_lambda(position: int) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
     """ Whole-inventory atoms, activities [Bq] and decay constants [1/s] at an F71 position (1 cm^3 normalization) """
     atoms = {n: v * 1.0e24 for n, v in get_burned_nuclide_atom_dens(drv.F71_PATH, position).items()}
@@ -246,16 +255,17 @@ def section_positions(attribution: pd.DataFrame) -> None:
                  if PARENT_OF.get(n, n) in num and PARENT_OF.get(n, n) in den}
         return 100.0 * sum(doses[n] * (r - 1.0) for n, r in ratio.items()) / doses.sum()
 
-    mha = weighted(shares, a6, a2)
+    # Both cases start from position 6 (five years at 1 MWth); position 2 is the one-year inventory.
+    mha = weighted(shares, a2, a6)
     rel = release(EOL, 'boxB')
     eol = weighted(per_nuclide_mrem(rel, EOL, *DCF_SETS['icrp72']), a2, a6)
-    results.update({'mha_dose_change_pos6_over_pos2_pct': mha, 'eol_dose_change_pos2_over_pos6_pct': eol})
-    print(f'MHA dose with position 6 instead of 2: {mha:+.2f} %; EOL dose with position 2 instead of 6: {eol:+.2f} %')
+    results.update({'mha_dose_change_pos2_over_pos6_pct': mha, 'eol_dose_change_pos2_over_pos6_pct': eol})
+    print(f'dose with position 2 (one year) instead of 6 (five years): MHA {mha:+.2f} %, EOL {eol:+.2f} %')
 
 
 def section_enclosure_rate(attribution: pd.DataFrame) -> None:
     """ MHA dose when both PSAR Table 13.1-2 enclosure rates are scaled by one factor, the cell staying at 1 %/d """
-    _, _, lam = f71_activity_and_lambda(2)
+    _, _, lam = f71_activity_and_lambda(case_position(MHA['f71_time_s']))
     horizon = MHA['decay_days'] * DAY_S
 
     def nuclide_lambda(n: str) -> float:
@@ -298,11 +308,11 @@ PSAR_TABLE_13_1_3_BQ = {
 
 
 def section_psar_inventory(attribution: pd.DataFrame) -> None:
-    """ PSAR Table 13.1-3 against the F71 position 2 activities, and the 12-chain dose on the PSAR inventory """
-    _, becq, _ = f71_activity_and_lambda(2)
+    """ PSAR Table 13.1-3 against the MHA F71 activities, and the 12-chain dose on the PSAR inventory """
+    _, becq, _ = f71_activity_and_lambda(case_position(MHA['f71_time_s']))
     ratio = {n: bq / becq[n] for n, bq in PSAR_TABLE_13_1_3_BQ.items() if becq.get(n)}
-    chain_ratios = sorted(r for n, r in ratio.items() if n not in ('h-3', 'kr-85'))
-    print('PSAR Table 13.1-3 / F71 position 2 activity:')
+    chain_ratios = sorted(r for n, r in ratio.items() if n != 'h-3')
+    print('PSAR Table 13.1-3 / MHA F71 activity:')
     for n, r in sorted(ratio.items(), key=lambda kv: kv[1]):
         print(f'  {n:8s} {r:6.3f}')
     # The dose of a short-lived daughter follows its parent's inventory, the rest follows the nuclide's own.
@@ -314,7 +324,7 @@ def section_psar_inventory(attribution: pd.DataFrame) -> None:
                     'psar_inventory_ratio_i131': ratio['i-131'], 'psar_inventory_ratio_kr85': ratio['kr-85'],
                     'psar_inventory_ratio_h3': ratio['h-3'], 'mha_chains_class_d_mrem': chains.sum(),
                     'mha_chains_class_d_psar_inventory_mrem': scaled})
-    print(f'chain nuclides other than Kr-85: {chain_ratios[0]:.3f} to {chain_ratios[-1]:.3f}; Kr-85 '
+    print(f'chain nuclides: {chain_ratios[0]:.3f} to {chain_ratios[-1]:.3f}; Kr-85 '
           f'{ratio["kr-85"]:.2f}; H-3 {ratio["h-3"]:.2f}')
     print(f'12-chain dose, FGR-11 class D + FGR-11 submersion: {chains.sum():.3f} mrem; on the PSAR inventory '
           f'{scaled:.3f} mrem ({scaled / PSAR_MHA_MREM:.4f} of the published {PSAR_MHA_MREM} mrem)')
@@ -322,7 +332,7 @@ def section_psar_inventory(attribution: pd.DataFrame) -> None:
 
 def section_daughters() -> None:
     """ Upper estimate of the Cs/Rb/Sr daughters of the liberated inventory that PSAR Eq. 13.1-2 would transport """
-    atoms, _, lam = f71_activity_and_lambda(2)
+    atoms, _, lam = f71_activity_and_lambda(case_position(MHA['f71_time_s']))
     liberated = ('te', 'i', 'xe', 'br', 'kr')
     daughters: dict[str, float] = {}
     for n, count in atoms.items():
@@ -353,7 +363,7 @@ def section_daughters() -> None:
 
 def section_hand_check() -> None:
     """ I-131 through enclosure and cell: initial I-131 plus I-131 bred from Te-131m and the A = 131 chain """
-    atoms, becq, lam = f71_activity_and_lambda(2)
+    atoms, becq, lam = f71_activity_and_lambda(case_position(MHA['f71_time_s']))
     eps_a, eps_b = mha_rates('i')  # Te and I share the "other" enclosure rate
     lam_i, lam_te = lam['i-131'], lam['te-131m']
     # Sb-131, Sn-131 and Te-131 decay to I-131 within an hour; they enter as I-131 at t = 0.
@@ -406,11 +416,11 @@ def section_tritium() -> None:
     decay, is the PSAR inventory at each F71 position. The H-3 dose comes from the run; the PSAR inventory gives the
     same dose scaled by the inventory ratio, since the release fraction depends on the nuclide alone.
     """
-    _, _, lam = f71_activity_and_lambda(2)
+    _, _, lam = f71_activity_and_lambda(case_position(MHA['f71_time_s']))
     lam_y = lam['h-3'] * 365.25 * DAY_S
-    for name, case, box, tag, position, years in (('mha', MHA, 'boxB', 'fgr11_fgr12', 2, 1.0),
-                                                  ('eol', EOL, 'boxB', 'icrp72', 6, 5.0)):
-        _, becq, _ = f71_activity_and_lambda(position)
+    for name, case, box, tag in (('mha', MHA, 'boxB', 'fgr11_fgr12'), ('eol', EOL, 'boxB', 'icrp72')):
+        years = case['f71_time_s'] / (365.25 * DAY_S)
+        _, becq, _ = f71_activity_and_lambda(case_position(case['f71_time_s']))
         psar_bq = PSAR_TRITIUM_CI_PER_MWD * 365.25 * years * CI_BQ * (1.0 - math.exp(-lam_y * years)) / (lam_y * years)
         rel = release(case, box)
         inh, sub = DCF_SETS[tag]

@@ -104,7 +104,7 @@ python3 leaky_box_origen/msrr_psar_eol/run_psar_eol_leaky_box.py all mha    # PS
 
 The driver takes `[phase] [case]`: phase `sim | dose | report | all`, case `eol | mha`
 (default `all eol`). `mha` carries out the PSAR §13.1.1 Maximum Hypothetical Accident
-methodology instead: f71 position 2 (one year), the enclosure → cell → systems pit chain as Boxes
+methodology instead: the inventory after five years at 1 MWth (the EOL f71 position), the enclosure → cell → systems pit chain as Boxes
 A → B → C with per-element rates (Box A 0.01 %/day noble gases and 0.001 %/day the others, Te
 included; Box B 1 %/day for all; Box C a collector), the cell leak as the release, 60-day horizon,
 FGR-11 inhalation and FGR-12 air-submersion coefficients at the PSAR's constant χ/Q = 1/115.6 s/m³
@@ -137,7 +137,7 @@ pit as the collector. MHA
 reference dose: 48.66 mrem at 100 m over 60 d (FGR-11,
 χ/Q = 1/115.6 s/m³). See `.kb/msrr-psar-eol-origen.md` for the full check.
 
-### MHA result (2026-12-11 rerun at the PSAR Rev 2 rates)
+### MHA result (2026-12-11 rerun at the PSAR Rev 2 rates, five-year inventory)
 
 `mha` follows the compartment chain of PSAR §13.1.1: the reactor enclosure leaks into the reactor cell
 and the cell into the systems pit. The pit holds nothing up. PSAR Eq. 13.1-3 writes the release from the
@@ -145,22 +145,25 @@ pit inventory with a rate `L_pit` it never quantifies, and the calculation behin
 inventory as released (J. Bekker, 2026-12-09), so the release rate is the cell leak. Box A is the
 enclosure (Ar/Kr/Xe at 0.01 %/day, H/He/O/N/I/Br/**Te** at 0.001 %/day; Rev 2 Table 13.1-2 and the Ch. 6
 design leak rate of 0.01 %/day at +2 psig), Box B the cell (all ten elements at 1 %/day) and Box C the pit,
-run as a collector. The source term is f71 position 2 (one operating year) and the horizon is 60 days. The dose
+run as a collector. The source term is the inventory after five years at 1 MWth, the same f71 position as the EOL
+case and the 5 MW-year maximum cumulative run of PSAR Ch. 4. Table 13.1-2's "1 MW-year" is read as operation at
+1 MWth: the Table 13.1-3 inventory carries the Kr-85 of a five-year history. The horizon is 60 days. The dose
 step uses FGR-11 inhalation and FGR-12 submersion, χ/Q = 1/115.6 s/m³ as a constant, and the ICRP-23 breathing
 rate of 0.958 m³/h.
 
-60-day dose at 100 m from the cell leak: **29.00 mrem** (29.0015), with FGR-11 inhalation and FGR-12
-air-submersion coefficients (28.53 mrem with FGR-11 submersion, the PSAR's choice). I-131 carries
-77.4 %, Te-129m 10.3 %, Te-132 5.6 %, Te-127m 4.0 %, I-132 1.2 % and carrier-bred H-3 0.06 % (0.016 mrem);
-submersion gives 2.4 % of the dose. The 12 PSAR mass chains carry 24.77 mrem. The release fraction
-without a dose coefficient peaks at 7.41 % at 0.01 d (Xe-137, Kr-89) and is 0.03 % by 0.51 d.
+60-day dose at 100 m from the cell leak: **29.96 mrem** (29.9623), with FGR-11 inhalation and FGR-12
+air-submersion coefficients (29.48 mrem with FGR-11 submersion, the PSAR's choice). I-131 carries
+76.1 %, Te-129m 10.7 %, Te-132 5.5 %, Te-127m 4.7 %, I-132 1.1 % and carrier-bred H-3 0.24 % (0.073 mrem);
+submersion gives 2.3 % of the dose. The 12 PSAR mass chains carry 25.13 mrem. The one-year inventory
+(f71 position 2) gives 29.00 mrem. The release fraction without a dose coefficient peaks at 7.32 % at
+0.01 d (Xe-137, Kr-89) and is 0.03 % by 0.51 d.
 
 The PSAR publishes 48.66 mrem from its own calculation: a MATLAB solution for mass chains 131-135, 137
 and 85, 87-91, FGR-11 class D inhalation and FGR-11 submersion, the dose rate integrated over 60 days.
-Scored that way (`psar_numbers.py attribution`, class-D column), our 12-chain dose is 24.11 mrem, half the
-published value. The difference is the initial inventory: Rev 2 Table 13.1-3 lists activities 1.91-2.23 times
-the F71 position 2 activities for the chain nuclides below one year (I-131 1.96, Kr-85 8.6), and scaling the
-12-chain dose nuclide by nuclide to it gives 47.35 mrem, 97 % of the published value
+Scored that way (`psar_numbers.py attribution`, class-D column), our 12-chain dose is 24.47 mrem, half the
+published value. The difference is the initial inventory: Rev 2 Table 13.1-3 lists activities 1.83-2.06 times
+the five-year F71 activities for the chain nuclides other than I-132m (I-131 1.94, Kr-85 1.98), and scaling the
+12-chain dose nuclide by nuclide to it gives 47.42 mrem, 97 % of the published value
 (`psar_numbers.py psar-inventory`). No model parameter is tuned toward the published value.
 
 ### Result (2026-12-02, FLiBe-U salt)
