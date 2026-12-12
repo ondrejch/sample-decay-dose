@@ -39,4 +39,5 @@ directories they read, which git also ignores.
     `paper_dose_history_eol.csv`, `paper_dose_history_mha.csv` and `figs/leaky_boxes_dose_history_public.png`.
 - `te_i_mesh.py` repeats the pipeline's step scheme outside ORIGEN for the Te-I-Xe chains A = 131-135: exact Box A,
   endpoint-averaged feed into Box B, trapezoidal dose. Half-lives and inventory come from the F71; the branching
-  fractions are typed in from ENSDF, and the 12 h result matching the ORIGEN attribution to four digits checks them.
+  fractions are typed in from ENSDF, and the 12 h result matching the ORIGEN attribution (within 0.01 % for the
+  leading nuclides, 0.3 % for the small terms) checks them.

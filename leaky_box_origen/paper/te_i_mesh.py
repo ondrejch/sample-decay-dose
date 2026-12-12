@@ -8,7 +8,8 @@ fine grid. Half-lives and the initial inventory are ORIGEN's (the MHA F71 positi
 typed in here. Rates: PSAR Rev 2 Table 13.1-2 (enclosure Te/I 0.001 %/d, Xe 0.01 %/d; cell 1 %/d); Sb stays in Box A.
 
 At the pipeline's 12 h step the emulation reproduces the ORIGEN per-nuclide doses of `paper_mha_attribution.csv`
-to four digits, which checks the branching data. The per-nuclide 60-day doses at each step go to
+within 0.01 % for I-131, Te-132, I-132 and Xe-133 and within 0.3 % for the smaller terms, which checks the
+branching data. The per-nuclide 60-day doses at each step go to
 `paper_te_i_mesh.csv` in the driver's run directory ("<step> exact-B": the exact Box B on that grid, which isolates
 the trapezoid error of the dose integration from the feed-averaging error).
 

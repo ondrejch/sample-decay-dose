@@ -307,9 +307,16 @@ PSAR_TABLE_13_1_3_BQ = {
 }
 
 
+# The calculation behind the published 48.66 mrem (J. Bekker's MATLAB script, lbox_JP/): its initial H-3 in atoms,
+# and the 60-day dose its 10 h dose rates integrate to with its own inputs, FGR-11 class D inhalation and FGR-11
+# submersion (lbox_JP/repro/mha_scenarios.py).
+PSAR_SCRIPT_H3_ATOMS = 5.00e22
+PSAR_SCRIPT_SAMPLED_MREM = 48.10
+
+
 def section_psar_inventory(attribution: pd.DataFrame) -> None:
     """ PSAR Table 13.1-3 against the MHA F71 activities, and the 12-chain dose on the PSAR inventory """
-    _, becq, _ = f71_activity_and_lambda(case_position(MHA['f71_time_s']))
+    _, becq, lam = f71_activity_and_lambda(case_position(MHA['f71_time_s']))
     ratio = {n: bq / becq[n] for n, bq in PSAR_TABLE_13_1_3_BQ.items() if becq.get(n)}
     chain_ratios = sorted(r for n, r in ratio.items() if n != 'h-3')
     print('PSAR Table 13.1-3 / MHA F71 activity:')
@@ -328,10 +335,28 @@ def section_psar_inventory(attribution: pd.DataFrame) -> None:
           f'{ratio["kr-85"]:.2f}; H-3 {ratio["h-3"]:.2f}')
     print(f'12-chain dose, FGR-11 class D + FGR-11 submersion: {chains.sum():.3f} mrem; on the PSAR inventory '
           f'{scaled:.3f} mrem ({scaled / PSAR_MHA_MREM:.4f} of the published {PSAR_MHA_MREM} mrem)')
+    # The published calculation releases H-3 at the noble-gas enclosure rate from its own initial H-3. Its H-3 term
+    # replaces ours (the Table 13.1-2 "all other nuclides" rate, scaled to Table 13.1-3) in the scaled 12-chain dose.
+    lam_h3 = lam['h-3']
+    horizon = MHA['decay_days'] * DAY_S
+    noble_over_other = (chain_release_fraction(lam_h3, drv.MHA_NOBLE_RATE_S, drv.MHA_CELL_RATE_S, horizon)
+                        / chain_release_fraction(lam_h3, drv.MHA_OTHER_RATE_S, drv.MHA_CELL_RATE_S, horizon))
+    h3_ours = float(doses['h-3'])
+    h3_script_bq = PSAR_SCRIPT_H3_ATOMS * lam_h3
+    h3_script = h3_ours * noble_over_other * h3_script_bq / becq['h-3']
+    scaled_h3 = scaled - h3_ours * ratio['h-3'] + h3_script
+    results.update({'mha_h3_noble_rate_mrem': h3_ours * noble_over_other, 'psar_script_h3_bq': h3_script_bq,
+                    'psar_script_h3_over_table': h3_script_bq / PSAR_TABLE_13_1_3_BQ['h-3'],
+                    'psar_script_h3_mrem': h3_script, 'mha_chains_class_d_psar_inventory_h3_mrem': scaled_h3})
+    print(f'H-3 at the noble-gas rate: {h3_ours * noble_over_other:.4f} mrem (ours, x {noble_over_other:.2f}); the '
+          f'published calculation starts from {h3_script_bq:.3e} Bq ({h3_script_bq / PSAR_TABLE_13_1_3_BQ["h-3"]:.2f}'
+          f' x Table 13.1-3) and gives {h3_script:.4f} mrem; with it the scaled 12-chain dose is {scaled_h3:.3f} mrem '
+          f'({scaled_h3 / PSAR_MHA_MREM:.4f} of {PSAR_MHA_MREM}, {scaled_h3 / PSAR_SCRIPT_SAMPLED_MREM:.4f} of the '
+          f'{PSAR_SCRIPT_SAMPLED_MREM} mrem its sampled dose rates integrate to)')
 
 
 def section_daughters() -> None:
-    """ Upper estimate of the Cs/Rb/Sr daughters of the liberated inventory that PSAR Eq. 13.1-2 would transport """
+    """ Estimate of the Cs/Rb/Sr daughters of the liberated inventory that PSAR Eq. 13.1-2 would transport """
     atoms, _, lam = f71_activity_and_lambda(case_position(MHA['f71_time_s']))
     liberated = ('te', 'i', 'xe', 'br', 'kr')
     daughters: dict[str, float] = {}
@@ -357,8 +382,8 @@ def section_daughters() -> None:
         total += mrem
         if mrem > 1e-6:
             print(f'  {d:7s} {n0:.3e} atoms at T0 -> {mrem:.2e} mrem')
-    results['daughter_bound_mrem'] = total
-    print(f'Cs/Rb/Sr daughters of the liberated inventory: at most {total:.3f} mrem')
+    results['daughter_estimate_mrem'] = total
+    print(f'Cs/Rb/Sr daughters of the liberated inventory, placed in the enclosure at t = 0: {total:.4f} mrem')
 
 
 def section_hand_check() -> None:

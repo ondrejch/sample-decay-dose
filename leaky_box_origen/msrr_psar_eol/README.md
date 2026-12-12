@@ -152,7 +152,7 @@ step uses FGR-11 inhalation and FGR-12 submersion, χ/Q = 1/115.6 s/m³ as a con
 rate of 0.958 m³/h.
 
 60-day dose at 100 m from the cell leak: **29.96 mrem** (29.9623), with FGR-11 inhalation and FGR-12
-air-submersion coefficients (29.48 mrem with FGR-11 submersion, the PSAR's choice). I-131 carries
+air-submersion coefficients (29.48 mrem with FGR-11 submersion, the PSAR script's choice). I-131 carries
 76.1 %, Te-129m 10.7 %, Te-132 5.5 %, Te-127m 4.7 %, I-132 1.1 % and carrier-bred H-3 0.24 % (0.073 mrem);
 submersion gives 2.3 % of the dose. The 12 PSAR mass chains carry 25.13 mrem. The one-year inventory
 (f71 position 2) gives 29.00 mrem. The release fraction without a dose coefficient peaks at 7.32 % at
@@ -164,7 +164,11 @@ Scored that way (`psar_numbers.py attribution`, class-D column), our 12-chain do
 published value. The difference is the initial inventory: Rev 2 Table 13.1-3 lists activities 1.83-2.06 times
 the five-year F71 activities for the chain nuclides other than I-132m (I-131 1.94, Kr-85 1.98), and scaling the
 12-chain dose nuclide by nuclide to it gives 47.42 mrem, 97 % of the published value
-(`psar_numbers.py psar-inventory`). No model parameter is tuned toward the published value.
+(`psar_numbers.py psar-inventory`). The published calculation also releases H-3 at the noble-gas enclosure rate
+from 8.91e13 Bq (2.27 x Table 13.1-3), an H-3 term of 0.52 mrem; with it in place of ours the scaled dose is
+47.92 mrem, 98.5 % of 48.66 and 99.6 % of the 48.10 mrem its sampled dose rates integrate to. The PSAR text names
+FGR-11 and FGR-12 and integrates a fitted curve; the conventions above are those of the script. No model
+parameter is tuned toward the published value.
 
 ### Result (2026-12-02, FLiBe-U salt)
 
